@@ -193,6 +193,6 @@ App.loadDemo = async function(){
                    {id:uid(), date:d(7), ts:Date.now(), cat:'Yuk tushirish', amount:12, note:''},
                    {id:uid(), date:d(2), ts:Date.now(), cat:'Transport', amount:16, note:''});
   if (!DB.settings.shop) DB.settings.shop = 'Tunika Profil';
-  DB.settings.demo = true;
+  DB.settings.demo = true; DB.settings.demoV = 2;
   await commit('Namuna ma’lumot yuklandi'); go('#/');
 };

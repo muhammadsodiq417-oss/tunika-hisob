@@ -95,6 +95,32 @@ try:
         check('o‘chirish: ombor qaytdi', r['afterDel']['st1'] == 200 and r['afterDel']['st2'] == 360, r['afterDel'])
         check('o‘chirish: qarz qaytdi (40-30)', r['afterDel']['debt'] == 10, r['afterDel'])
 
+        print('== Qoldiqlar sentgacha')
+        r = pg.evaluate('''() => {
+          DB = freshDB();
+          DB.products.push({id:'p1', name:'S-8', unit:'m2', width:1.15, packSize:0, cost:4.2, price:4.9, stock:1000, minStock:0});
+          DB.clients.push({id:'c1', name:'Ali', phone:'', openingDebt:12.37});
+          DB.suppliers.push({id:'s1', name:'Z', openingDebt:0.1});
+          const p = P('p1'); const q = calcQty(p, 'sheet', {count:'7', len:'3,35'});      // 26,9675 -> 26,968 m²
+          const s1 = createSale({clientId:'c1', date:'2026-11-10', items:[{pid:'p1', name:'S-8', unit:'m2', mode:'sheet', f:{}, qty:q.qty, desc:q.desc, price:4.9, cost:4.2}], discount:0.03, paid:50.5});
+          const s2 = createSale({clientId:'c1', date:'2026-11-11', items:[{pid:'p1', name:'S-8', unit:'m2', mode:'direct', f:{}, qty:0.3, desc:'', price:0.1, cost:0.07}], discount:0, paid:0});
+          addPayment('c1', 0.1, 'naqd', '2026-11-12', ''); addPayment('c1', 0.2, 'naqd', '2026-11-12', '');
+          createPurchase({supplierId:'s1', date:'2026-11-01', items:[{pid:'p1', name:'S-8', unit:'m2', qty:0.7, cost:0.1}], paid:0.2});
+          const L = clientLedger('c1');
+          const e = clientEntries(L); let bal = 0; const bals = e.map(x => (bal = rnd(bal + x.delta)));
+          return {qty:q.qty, t1:s1.total, p1:s1.profit, t2:s2.total, debt:L.debt, rem1:L.rem[s1.id], rem2:L.rem[s2.id], open:L.openRem, bals, sup:supplierLedger('s1').debt, all:allClientDebts().c1, shown: fms(L.debt)};
+        }''')
+        # 26.968 * 4.9 = 132.1432 -> 132.14; -0.03 = 132.11 ; tannarx 26.968*4.2 = 113.2656 -> 113.27 ; foyda 18.84
+        check('7 list × 3,35 × 1,15 = 26,968 m²', r['qty'] == 26.968, r['qty'])
+        check('sotuv 132,11 $', r['t1'] == 132.11, r['t1'])
+        check('foyda 18,84 $', r['p1'] == 18.84, r['p1'])
+        check('0,3 × 0,1 = 0,03 $', r['t2'] == 0.03, r['t2'])
+        # 12.37 + 132.11 + 0.03 - 50.5 - 0.1 - 0.2 = 93.71
+        check('qarz qoldig‘i 93,71 $', r['debt'] == 93.71 and r['all'] == 93.71, (r['debt'], r['all']))
+        check('FIFO qoldiqlari sentgacha', r['open'] == 0 and r['rem1'] == 93.68 and r['rem2'] == 0.03, (r['open'], r['rem1'], r['rem2']))
+        check('akt sverka oxirgi qoldiq = qarz', r['bals'][-1] == 93.71, r['bals'])
+        check('zavod: 0,1 + 0,07 - 0,2 = -0,03', r['sup'] == -0.03, r['sup'])
+        check('ko‘rinishi “93,71 $”', r['shown'] == '93,71\u00a0$', repr(r['shown']))
         print('== Sahifalar (namuna ma’lumot bilan)')
         pg.evaluate('async () => { DB = freshDB(); await save(); }')
         pg.evaluate('App.loadDemo()'); pg.wait_for_timeout(900)

@@ -167,7 +167,8 @@ route('/purchase/:sid', sid => purView(sid), 'sup');
 App.updPur = function(){
   const total = rnd(sum(PD.items, i => rnd(i.qty * i.cost))), paid = rnd(parseNum(PD.paid));
   const el = $('#pdebt'); if (!el) return;
-  el.innerHTML = total - paid > 0 ? `<div class="note" style="background:var(--wine-soft);color:var(--wine)">Zavodga qarzim oshadi: <b>${fms(total - paid)}</b></div>` : '';
+  const r = rnd(total - paid);
+  el.innerHTML = r > 0 ? `<div class="note" style="background:var(--wine-soft);color:var(--wine)">Zavodga qarzim oshadi: <b>${fms(r)}</b></div>` : '';
 };
 App.setPurPaid = function(full){
   const total = sum(PD.items, i => rnd(i.qty * i.cost));
@@ -437,7 +438,7 @@ App.paySheet = function(cid){
     ${c.phone ? `<label class="switch"><span>Mijozga SMS yuborish</span><input type="checkbox" id="psms" checked></label>` : ''}
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>${ic('check')}To‘lovni saqlash</button></div>`, {focus:'#pa'});
   bindInputs(sh.el);
-  const rest = () => { const a = nval('#pa', sh.el); $('#prest', sh.el).innerHTML = a > 0 ? `To‘lovdan keyin: ${L.debt - a > 0 ? 'qarz <b>' + fm(L.debt - a) + '</b>' : L.debt - a < 0 ? 'avans <b>' + fm(a - L.debt) + '</b>' : '<b>qarz yopiladi</b>'}` : ''; };
+  const rest = () => { const a = rnd(nval('#pa', sh.el)), r = rnd(L.debt - a); $('#prest', sh.el).innerHTML = a > 0 ? `To‘lovdan keyin: ${r > 0 ? 'qarz <b>' + fms(r) + '</b>' : r < 0 ? 'avans <b>' + fms(-r) + '</b>' : '<b>qarz to‘liq yopiladi</b>'}` : ''; };
   $('#pa', sh.el).addEventListener('input', rest); rest();
   $$('[data-q]', sh.el).forEach(b => b.onclick = () => { $('#pa', sh.el).value = fmtInput(String(rnd(L.debt * Number(b.dataset.q))), 2); rest(); });
   $('[data-ok]', sh.el).onclick = async () => {

@@ -24,7 +24,7 @@ async function boot(){
   DB = migrate(d);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
   if (DB.settings.pinHash) App.lock();
-  if (PREVIEW && !DB.products.length && !DB.sales.length){ await App.loadDemo(); }
+  if (PREVIEW && ((!DB.products.length && !DB.sales.length) || (DB.settings.demo && DB.settings.demoV !== 2))){ DB = freshDB(); await App.loadDemo(); }
   render();
   await Sync.init();
   if (Store.mode === 'mem') toast('Diqqat: brauzer ma’lumot saqlashga ruxsat bermayapti', true);
