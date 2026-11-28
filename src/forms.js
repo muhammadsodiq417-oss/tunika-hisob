@@ -23,10 +23,10 @@ let SD = LSX.get('saleDraft') || newSaleDraft();
 const keepSD = () => LSX.set('saleDraft', SD);
 
 function saleTotals(){
-  const gross = sum(SD.items, i => rnd(i.qty * i.price));
+  const gross = rnd(sum(SD.items, i => rnd(i.qty * i.price)));
   const discount = Math.min(rnd(parseNum(SD.discount)), gross);
   const total = rnd(gross - discount);
-  const cost = sum(SD.items, i => rnd(i.qty * i.cost));
+  const cost = rnd(sum(SD.items, i => rnd(i.qty * i.cost)));
   const paid = SD.paidTouched ? rnd(parseNum(SD.paid)) : total;
   return {gross, discount, total, cost, profit: rnd(total - cost), paid, rest: rnd(total - paid)};
 }
@@ -37,7 +37,7 @@ function linesHtml(kind){
     const pf = kind === 'sale' ? rnd(it.qty * it.price) - rnd(it.qty * it.cost) : 0;
     return `<div class="line"><div class="row-main" onclick="App.editLine('${kind}',${i})" style="cursor:pointer">
         <div class="row-title">${esc(it.name)}</div><div class="desc">${esc(it.desc)}</div>
-        <div class="desc">${fq(it.qty)} ${us(it.unit)} × ${fm(kind === 'sale' ? it.price : it.cost)}</div></div>
+        <div class="desc">${fq(it.qty)} ${us(it.unit)} × ${fu(kind === 'sale' ? it.price : it.cost)}</div></div>
       <div class="row-end"><div class="row-amt">${fm(s)}</div>${kind === 'sale' ? `<div class="row-amt-sub ${profitCls(pf)}">${signed(pf)}</div>` : ''}</div>
       <button class="x" onclick="App.removeLine('${kind}',${i})" aria-label="Olib tashlash">${ic('x')}</button></div>`;
   }).join('') + `<button class="row" onclick="App.addLine('${kind}')" style="color:var(--blue);font-weight:600">${ic('plus')}Mahsulot qo‘shish</button>`;
@@ -53,12 +53,12 @@ route('/sale', function viewSaleNew(){
     <div class="sec"><h2>Mahsulotlar</h2><label class="small muted">Sana <input type="date" value="${SD.date}" onchange="SD.date=this.value||today();keepSD()" style="border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:#fff"></label></div>
     <div class="panel" id="lines">${linesHtml('sale')}</div>
     <div class="panel pad mt">
-      <label class="field"><span>Chegirma</span><div class="inp-wrap"><input class="inp num" data-money inputmode="numeric" value="${esc(SD.discount)}" oninput="SD.discount=this.value;App.updSale()" placeholder="0"><span class="suf">so‘m</span></div></label>
+      <label class="field"><span>Chegirma</span><div class="inp-wrap"><input class="inp num" data-money inputmode="decimal" value="${esc(SD.discount)}" oninput="SD.discount=this.value;App.updSale()" placeholder="0"><span class="suf">$</span></div></label>
       <div class="totals" id="stot"></div>
     </div>
     <div class="sec"><h2>To‘lov</h2></div>
     <div class="panel pad">
-      <label class="field"><span>Hozir to‘landi</span><div class="inp-wrap"><input class="inp num" id="paidInp" data-money inputmode="numeric" oninput="SD.paid=this.value;SD.paidTouched=true;App.updSale()"><span class="suf">so‘m</span></div></label>
+      <label class="field"><span>Hozir to‘landi</span><div class="inp-wrap"><input class="inp num" id="paidInp" data-money inputmode="decimal" oninput="SD.paid=this.value;SD.paidTouched=true;App.updSale()"><span class="suf">$</span></div></label>
       <div class="quick"><button onclick="App.setPaid('full')">To‘liq</button><button onclick="App.setPaid('half')">Yarmi</button><button onclick="App.setPaid('zero')">Hammasi nasiyaga</button></div>
       ${methodSeg(SD.method)}
       <div id="nasiyaBox"></div>
@@ -71,7 +71,7 @@ route('/sale', function viewSaleNew(){
 App.updSale = function(){
   const T = saleTotals(); keepSD();
   const pi = $('#paidInp');
-  if (pi && !SD.paidTouched) pi.value = T.total ? fmtInput(String(T.total), false) : '';
+  if (pi && !SD.paidTouched) pi.value = T.total ? fmtInput(String(T.total), 2) : '';
   const st = $('#stot');
   if (st) st.innerHTML = `${T.discount ? `<div class="t"><span>Jami</span><span>${fm(T.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-T.discount)}</span></div>` : ''}
     <div class="t grand"><span>To‘lanadi</span><span>${fms(T.total)}</span></div>
@@ -89,8 +89,8 @@ App.updSale = function(){
 App.setPaid = function(k){
   const T = saleTotals();
   SD.paidTouched = true;
-  SD.paid = String(k === 'full' ? T.total : k === 'half' ? Math.round(T.total / 2) : 0);
-  const pi = $('#paidInp'); if (pi) pi.value = fmtInput(SD.paid, false);
+  SD.paid = String(k === 'full' ? T.total : k === 'half' ? rnd(T.total / 2) : 0);
+  const pi = $('#paidInp'); if (pi) pi.value = fmtInput(SD.paid, 2);
   if (k === 'full') SD.paidTouched = false;
   App.updSale();
 };
@@ -153,7 +153,7 @@ function purView(sid){
     <div class="panel pad mt totals"><div class="t grand" style="margin:0;border:0;padding-top:0"><span>Jami</span><span id="ptot">${fms(total)}</span></div></div>
     <div class="sec"><h2>To‘lov</h2></div>
     <div class="panel pad">
-      <label class="field"><span>Zavodga hozir to‘ladim</span><div class="inp-wrap"><input class="inp num" data-money inputmode="numeric" value="${esc(PD.paid)}" oninput="PD.paid=this.value;keepPD();App.updPur()" placeholder="0 — hammasi qarzga"><span class="suf">so‘m</span></div></label>
+      <label class="field"><span>Zavodga hozir to‘ladim</span><div class="inp-wrap"><input class="inp num" data-money inputmode="decimal" value="${esc(PD.paid)}" oninput="PD.paid=this.value;keepPD();App.updPur()" placeholder="0 — hammasi qarzga"><span class="suf">$</span></div></label>
       <div class="quick"><button onclick="App.setPurPaid(1)">To‘liq to‘ladim</button><button onclick="App.setPurPaid(0)">Qarzga oldim</button></div>
       ${methodSeg(PD.method)}
       <div id="pdebt"></div>
@@ -165,7 +165,7 @@ function purView(sid){
 route('/purchase', () => purView(), 'sup');
 route('/purchase/:sid', sid => purView(sid), 'sup');
 App.updPur = function(){
-  const total = sum(PD.items, i => rnd(i.qty * i.cost)), paid = rnd(parseNum(PD.paid));
+  const total = rnd(sum(PD.items, i => rnd(i.qty * i.cost))), paid = rnd(parseNum(PD.paid));
   const el = $('#pdebt'); if (!el) return;
   el.innerHTML = total - paid > 0 ? `<div class="note" style="background:var(--wine-soft);color:var(--wine)">Zavodga qarzim oshadi: <b>${fms(total - paid)}</b></div>` : '';
 };
@@ -209,7 +209,7 @@ function pickProduct(kind, cb){
   const list = DB.products.filter(p => !p.archived).sort((a, b) => a.name.localeCompare(b.name, 'uz'));
   const rows = q => { q = q.trim().toLowerCase(); const f = list.filter(p => !q || p.name.toLowerCase().includes(q) || (p.cat || '').toLowerCase().includes(q));
     return f.map(p => `<button class="row" data-id="${p.id}">${ralChip(p.ral)}<div class="row-main"><div class="row-title">${esc(p.name)}</div><div class="row-sub ${p.stock <= 0 ? 'stock-low' : ''}">${esc(stockText(p))}</div></div>
-      <div class="row-end"><div class="row-amt">${fm(kind === 'sale' ? p.price : p.cost)}</div><div class="row-amt-sub">1 ${us(p.unit)}</div></div></button>`).join('') || `<div class="empty">Topilmadi</div>`; };
+      <div class="row-end"><div class="row-amt">${fu(kind === 'sale' ? p.price : p.cost)}</div><div class="row-amt-sub">1 ${us(p.unit)}</div></div></button>`).join('') || `<div class="empty">Topilmadi</div>`; };
   const sh = sheet('Mahsulot tanlang', `<div class="search">${ic('search')}<input class="inp" id="pq" placeholder="Nomi yoki turi"></div>
     <div class="panel" id="plist">${rows('')}</div><button class="btn btn-block mt" data-new>${ic('plus')}Yangi mahsulot</button>`, {focus: list.length > 8 ? '#pq' : null});
   $('#pq', sh.el).oninput = e => { $('#plist', sh.el).innerHTML = rows(e.target.value); };
@@ -229,9 +229,9 @@ function qtySheet(kind, p, ex, idx){
       <div class="row-sub">Omborda: ${esc(stockText(p, kind === 'sale' ? avail : p.stock))}</div></div></div>
     ${modes.length > 1 ? segHtml('mode', modes.map(m => [m.k, m.n]), mode) : ''}
     <div id="qf"></div>
-    <label class="field"><span>${kind === 'sale' ? `Sotuv narxi, 1 ${U}` : `Zavod narxi, 1 ${U}`}</span><div class="inp-wrap"><input class="inp num" id="qprice" data-dec inputmode="decimal" value="${inMoney(priceDefault)}"><span class="suf">so‘m</span></div>
-      <small>${kind === 'sale' ? `Tannarx: ${fm(p.cost)} so‘m / ${U}` : `Oldingi tannarx: ${fm(p.cost)}, sotuv narxi: ${fm(p.price)}`}</small></label>
-    ${kind === 'pur' ? `<label class="field"><span>Yangi sotuv narxi, 1 ${U} (ixtiyoriy)</span><div class="inp-wrap"><input class="inp num" id="qnp" data-dec inputmode="decimal" value="${ex && ex.newPrice ? inMoney(ex.newPrice) : ''}" placeholder="${fm(p.price, ' ')}"><span class="suf">so‘m</span></div><small>Bo‘sh qoldirsangiz, sotuv narxi o‘zgarmaydi.</small></label>` : ''}
+    <label class="field"><span>${kind === 'sale' ? `Sotuv narxi, 1 ${U}` : `Zavod narxi, 1 ${U}`}</span><div class="inp-wrap"><input class="inp num" id="qprice" data-dec="4" inputmode="decimal" value="${inMoney(priceDefault)}"><span class="suf">$</span></div>
+      <small>${kind === 'sale' ? `Tannarx: ${fu(p.cost)} $ / ${U}` : `Oldingi tannarx: ${fu(p.cost)} $, sotuv narxi: ${fu(p.price)} $`}</small></label>
+    ${kind === 'pur' ? `<label class="field"><span>Yangi sotuv narxi, 1 ${U} (ixtiyoriy)</span><div class="inp-wrap"><input class="inp num" id="qnp" data-dec="4" inputmode="decimal" value="${ex && ex.newPrice ? inMoney(ex.newPrice) : ''}" placeholder="${fu(p.price).replace(/\u00A0/g, ' ')}"><span class="suf">$</span></div><small>Bo‘sh qoldirsangiz, sotuv narxi o‘zgarmaydi.</small></label>` : ''}
     <div class="calc" id="qc"></div><div id="qw"></div>
     <div class="foot"><div class="btn-row">${ex ? `<button class="btn btn-danger" data-del style="flex:0 0 auto">${ic('trash')}</button>` : ''}<button class="btn ${kind === 'sale' ? 'btn-yellow' : 'btn-primary'}" data-ok>${ex ? 'Saqlash' : 'Qo‘shish'}</button></div></div>`;
   const sh = sheet(kind === 'sale' ? 'Miqdor va narx' : 'Kirim miqdori', html);
@@ -247,14 +247,14 @@ function qtySheet(kind, p, ex, idx){
   let cur = null;
   const upd = () => {
     const r = calcQty(p, mode, f);
-    const price = rnd(nval('#qprice', root), 2);
+    const price = rnd(nval('#qprice', root), 4);
     const s = rnd(r.qty * price);
     const ok = $('[data-ok]', root);
     let w = '';
     let html;
     if (kind === 'sale'){
       const cs = rnd(r.qty * p.cost), pf = s - cs;
-      html = `<div class="formula">${esc(r.desc)}</div><div class="res">${fm(s)} <small>so‘m</small></div>
+      html = `<div class="formula">${esc(r.desc)}</div><div class="res">${fm(s)} <small>$</small></div>
         <div class="pf"><span>Tannarx ${fm(cs)}</span><span>Foyda <b class="${pf < 0 ? 'neg' : ''}">${fm(pf)}</b>${p.cost > 0 ? ` (${fq(markup(p.cost, price), 1)}%)` : ''}</span></div>
         ${mode === 'pack' ? `<div class="pf"><span>1 pochka narxi</span><span>${fm(p.packSize * price)}</span></div>` : ''}
         ${mode === 'sheet' ? `<div class="pf"><span>1 list narxi</span><span>${fm(parseNum(f.len) * p.width * price)}</span></div>` : ''}`;
@@ -262,9 +262,9 @@ function qtySheet(kind, p, ex, idx){
       if (r.qty > avail + 1e-9) w += `<div class="warn">Omborda faqat ${fq(avail)} ${U} bor.${DB.settings.oversell ? ' Qoldiq minusga ketadi.' : ' Sozlamalarda ruxsat berish mumkin.'}</div>`;
       ok.disabled = !r.ok || (!DB.settings.oversell && r.qty > avail + 1e-9);
     } else {
-      const np = rnd(nval('#qnp', root), 2);
-      html = `<div class="formula">${esc(r.desc)}</div><div class="res">${fm(s)} <small>so‘m</small></div>
-        ${np > 0 && price > 0 ? `<div class="pf"><span>Yangi ustama</span><span><b>${fq(markup(price, np), 1)}%</b>, 1 ${U} dan ${fm(np - price)}</span></div>` : ''}`;
+      const np = rnd(nval('#qnp', root), 4);
+      html = `<div class="formula">${esc(r.desc)}</div><div class="res">${fm(s)} <small>$</small></div>
+        ${np > 0 && price > 0 ? `<div class="pf"><span>Yangi ustama</span><span><b>${fq(markup(price, np), 1)}%</b>, 1 ${U} dan ${fu(np - price)} $</span></div>` : ''}`;
       ok.disabled = !r.ok || !(price > 0);
     }
     $('#qc', root).innerHTML = html; $('#qw', root).innerHTML = w;
@@ -280,7 +280,7 @@ function qtySheet(kind, p, ex, idx){
     upd(); if (!cur.r.ok) return;
     const line = {pid:p.id, name:p.name, unit:p.unit, mode, f:{...f}, qty:cur.r.qty, desc:cur.r.desc};
     if (kind === 'sale'){ line.price = cur.price; line.cost = p.cost; }
-    else { line.cost = cur.price; line.newPrice = rnd(nval('#qnp', root), 2) || 0; }
+    else { line.cost = cur.price; line.newPrice = rnd(nval('#qnp', root), 4) || 0; }
     if (ex) D.items[idx] = line; else D.items.push(line);
     kind === 'sale' ? keepSD() : keepPD();
     sh.close(); render();
@@ -295,7 +295,7 @@ App.clientSheet = function(id, cb, preset=''){
     <label class="field"><span>Ism yoki nomi</span><input class="inp" id="cn" value="${esc(c ? c.name : (/\d{5,}/.test(preset) ? '' : preset))}" placeholder="Masalan: Akmal usta" autocomplete="off"></label>
     <label class="field"><span>Telefon</span><input class="inp num" id="cp" type="tel" inputmode="tel" value="${esc(c ? fPhone(c.phone) : (/\d{5,}/.test(preset) ? preset : ''))}" placeholder="+998 90 123 45 67"><small>SMS va qo‘ng‘iroq uchun</small></label>
     <label class="field"><span>Manzil</span><input class="inp" id="ca" value="${esc(c ? c.address : '')}" placeholder="Shahar, mahalla"></label>
-    <label class="field"><span>Eski qarzi (ilovagacha bo‘lgan)</span><div class="inp-wrap"><input class="inp num" id="co" data-money inputmode="numeric" value="${c && c.openingDebt ? fm(c.openingDebt, ' ') : ''}" placeholder="0"><span class="suf">so‘m</span></div></label>
+    <label class="field"><span>Eski qarzi (ilovagacha bo‘lgan)</span><div class="inp-wrap"><input class="inp num" id="co" data-money inputmode="decimal" value="${c && c.openingDebt ? fm(c.openingDebt, ' ') : ''}" placeholder="0"><span class="suf">$</span></div></label>
     <label class="field"><span>Izoh</span><input class="inp" id="cnote" value="${esc(c ? c.note : '')}"></label>
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>Saqlash</button></div>`, {focus:'#cn'});
   bindInputs(sh.el);
@@ -320,7 +320,7 @@ App.supplierSheet = function(id, cb){
   const sh = sheet(s ? 'Zavodni tahrirlash' : 'Yangi zavod', `
     <label class="field"><span>Zavod nomi</span><input class="inp" id="sn" value="${esc(s ? s.name : '')}" placeholder="Masalan: Profil zavodi (Qo‘qon)"></label>
     <label class="field"><span>Telefon</span><input class="inp num" id="sp" type="tel" inputmode="tel" value="${esc(s ? fPhone(s.phone) : '')}" placeholder="+998"></label>
-    <label class="field"><span>Eski qarzim (ilovagacha)</span><div class="inp-wrap"><input class="inp num" id="so" data-money inputmode="numeric" value="${s && s.openingDebt ? fm(s.openingDebt, ' ') : ''}" placeholder="0"><span class="suf">so‘m</span></div></label>
+    <label class="field"><span>Eski qarzim (ilovagacha)</span><div class="inp-wrap"><input class="inp num" id="so" data-money inputmode="decimal" value="${s && s.openingDebt ? fm(s.openingDebt, ' ') : ''}" placeholder="0"><span class="suf">$</span></div></label>
     <label class="field"><span>Izoh</span><input class="inp" id="snote" value="${esc(s ? s.note : '')}" placeholder="Menejer ismi, karta raqami emas"></label>
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>Saqlash</button></div>`, {focus:'#sn'});
   bindInputs(sh.el);
@@ -353,10 +353,10 @@ App.productSheet = function(id, cb){
     <label class="field"><span>1 pochkada qancha (<b class="u"></b>)</span><div class="inp-wrap"><input class="inp num" id="pk" data-dec inputmode="decimal" value="${p && p.packSize ? fq(p.packSize) : ''}" placeholder="Bo‘sh — pochka yo‘q"><span class="suf u"></span></div>
       <small>Masalan: profil 12 dona × 3 m = 36 m</small></label>
     <div class="grid2">
-      <label class="field"><span>Zavod narxi (1 <b class="u"></b>)</span><input class="inp num" id="pcost" data-dec inputmode="decimal" value="${p ? inMoney(p.cost) : ''}" placeholder="0"></label>
-      <label class="field"><span>Ustama, %</span><input class="inp num" id="pmk" data-dec inputmode="decimal" value="${p && p.cost ? fq(markup(p.cost, p.price), 1) : ''}" placeholder="15"></label>
+      <label class="field"><span>Zavod narxi (1 <b class="u"></b>)</span><input class="inp num" id="pcost" data-dec="4" inputmode="decimal" value="${p ? inMoney(p.cost) : ''}" placeholder="0"></label>
+      <label class="field"><span>Ustama, %</span><input class="inp num" id="pmk" data-dec="2" inputmode="decimal" value="${p && p.cost ? fq(markup(p.cost, p.price), 1) : ''}" placeholder="15"></label>
     </div>
-    <label class="field"><span>Sotuv narxi (1 <b class="u"></b>)</span><div class="inp-wrap"><input class="inp num" id="pprice" data-dec inputmode="decimal" value="${p ? inMoney(p.price) : ''}" placeholder="0"><span class="suf">so‘m</span></div><small id="pprofit"></small></label>
+    <label class="field"><span>Sotuv narxi (1 <b class="u"></b>)</span><div class="inp-wrap"><input class="inp num" id="pprice" data-dec="4" inputmode="decimal" value="${p ? inMoney(p.price) : ''}" placeholder="0"><span class="suf">$</span></div><small id="pprofit"></small></label>
     <div class="grid2">
       ${p ? '' : `<label class="field"><span>Hozirgi qoldiq</span><input class="inp num" id="pst" data-dec inputmode="decimal" placeholder="0"></label>`}
       <label class="field"><span>Kam qolsa ogohlantir</span><input class="inp num" id="pmin" data-dec inputmode="decimal" value="${p && p.minStock ? fq(p.minStock) : ''}" placeholder="0"></label>
@@ -372,11 +372,11 @@ App.productSheet = function(id, cb){
     const cost = nval('#pcost', root);
     if (src === 'cost' || src === 'mk'){
       if (src === 'mk') last = 'mk';
-      if (last === 'mk' && $('#pmk', root).value !== ''){ const pr = rnd(cost * (1 + nval('#pmk', root) / 100), 0); $('#pprice', root).value = pr ? fmtInput(String(pr), true) : ''; }
+      if (last === 'mk' && $('#pmk', root).value !== ''){ const pr = rnd(cost * (1 + nval('#pmk', root) / 100), 4); $('#pprice', root).value = pr ? fmtInput(String(pr), 4) : ''; }
       else if (cost > 0 && $('#pprice', root).value) $('#pmk', root).value = fq(markup(cost, nval('#pprice', root)), 1).replace(/ /g, '');
     } else { last = 'price'; $('#pmk', root).value = cost > 0 ? fq(markup(cost, nval('#pprice', root)), 1).replace(/ /g, '') : ''; }
     const pr = nval('#pprice', root);
-    $('#pprofit', root).innerHTML = cost > 0 || pr > 0 ? `1 ${us(unit)} dan foyda: <b class="${profitCls(pr - cost)}">${fm(pr - cost)} so‘m</b>` : '';
+    $('#pprofit', root).innerHTML = cost > 0 || pr > 0 ? `1 ${us(unit)} dan foyda: <b class="${profitCls(pr - cost)}">${fu(pr - cost)} $</b>` : '';
   };
   bindSeg(root, 'unit', v => { unit = v; updUnit(); updPrice('price'); });
   $('#pcost', root).addEventListener('input', () => updPrice('cost'));
@@ -387,7 +387,7 @@ App.productSheet = function(id, cb){
   updUnit(); updPrice('init'); ralName();
   $('[data-ok]', root).onclick = async () => {
     const name = val('#pn', root).trim(); if (!name) return toast('Nomini kiriting', true);
-    const cost = rnd(nval('#pcost', root), 2), price = rnd(nval('#pprice', root), 2);
+    const cost = rnd(nval('#pcost', root), 4), price = rnd(nval('#pprice', root), 4);
     if (price <= 0) return toast('Sotuv narxini kiriting', true);
     if (price < cost && !(await confirmBox('Narx past', 'Sotuv narxi zavod narxidan past. Baribir saqlaysizmi?', 'Saqlash', true))) return;
     const data = {name, cat: val('#pc', root), unit, width: unit === 'm2' ? rnd(nval('#pw', root), 4) : 0, packSize: rnd(nval('#pk', root), 3),
@@ -428,7 +428,7 @@ App.paySheet = function(cid){
   const c = C(cid); const L = clientLedger(cid);
   const sh = sheet('To‘lov olish', `<div class="row" style="padding:0 0 12px;border:0"><div class="avatar">${esc(initials(c.name))}</div><div class="row-main"><div class="row-title">${esc(c.name)}</div>
       <div class="row-sub">${L.debt > 0 ? 'Qarzi: <b class="c-recv">' + fms(L.debt) + '</b>' : 'Qarzi yo‘q'}</div></div></div>
-    <label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="pa" data-money inputmode="numeric" value="${L.debt > 0 ? fm(L.debt, ' ') : ''}"><span class="suf">so‘m</span></div></label>
+    <label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="pa" data-money inputmode="decimal" value="${L.debt > 0 ? fm(L.debt, ' ') : ''}"><span class="suf">$</span></div></label>
     ${L.debt > 0 ? `<div class="quick"><button data-q="1">To‘liq ${fm(L.debt)}</button><button data-q=".5">Yarmi</button></div>` : ''}
     ${methodSeg('naqd')}
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="pd" value="${today()}"></label>
@@ -439,7 +439,7 @@ App.paySheet = function(cid){
   bindInputs(sh.el);
   const rest = () => { const a = nval('#pa', sh.el); $('#prest', sh.el).innerHTML = a > 0 ? `To‘lovdan keyin: ${L.debt - a > 0 ? 'qarz <b>' + fm(L.debt - a) + '</b>' : L.debt - a < 0 ? 'avans <b>' + fm(a - L.debt) + '</b>' : '<b>qarz yopiladi</b>'}` : ''; };
   $('#pa', sh.el).addEventListener('input', rest); rest();
-  $$('[data-q]', sh.el).forEach(b => b.onclick = () => { $('#pa', sh.el).value = fmtInput(String(Math.round(L.debt * Number(b.dataset.q))), false); rest(); });
+  $$('[data-q]', sh.el).forEach(b => b.onclick = () => { $('#pa', sh.el).value = fmtInput(String(rnd(L.debt * Number(b.dataset.q))), 2); rest(); });
   $('[data-ok]', sh.el).onclick = async () => {
     const a = rnd(nval('#pa', sh.el)); if (a <= 0) return toast('Summani kiriting', true);
     const p = addPayment(cid, a, segVal(sh.el, 'method'), val('#pd', sh.el) || today(), val('#pn', sh.el).trim());
@@ -457,7 +457,7 @@ App.supPaySheet = function(sid){
   const s = S(sid); const L = supplierLedger(sid);
   const sh = sheet('Zavodga to‘lash', `<div class="row" style="padding:0 0 12px;border:0"><div class="avatar" style="background:var(--graphite);color:#fff">${ic('factory')}</div><div class="row-main"><div class="row-title">${esc(s.name)}</div>
       <div class="row-sub">${L.debt > 0 ? 'Qarzim: <b class="c-pay">' + fms(L.debt) + '</b>' : 'Qarzim yo‘q'}</div></div></div>
-    <label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="sa" data-money inputmode="numeric" value="${L.debt > 0 ? fm(L.debt, ' ') : ''}"><span class="suf">so‘m</span></div></label>
+    <label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="sa" data-money inputmode="decimal" value="${L.debt > 0 ? fm(L.debt, ' ') : ''}"><span class="suf">$</span></div></label>
     ${methodSeg('naqd')}
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="sd" value="${today()}"></label>
       <label class="field"><span>Izoh</span><input class="inp" id="sn" placeholder="ixtiyoriy"></label></div>
@@ -486,7 +486,7 @@ App.delPurchase = async function(id){
 
 /* ================= XARAJAT ================= */
 App.expenseSheet = function(){
-  const sh = sheet('Xarajat', `<label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="ea" data-money inputmode="numeric"><span class="suf">so‘m</span></div></label>
+  const sh = sheet('Xarajat', `<label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="ea" data-money inputmode="decimal"><span class="suf">$</span></div></label>
     <label class="field"><span>Turi</span><select class="inp" id="ec">${EXP_CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="ed" value="${today()}"></label>
       <label class="field"><span>Izoh</span><input class="inp" id="en" placeholder="ixtiyoriy"></label></div>
@@ -537,7 +537,7 @@ App.shareSale = function(id){
   const s = DB.sales.find(x => x.id === id); const c = C(s.clientId);
   const L = c ? clientLedger(c.id) : null;
   let t = `${DB.settings.shop || 'TUNIKA'}${DB.settings.phone ? ' ' + fPhone(DB.settings.phone) : ''}\nChek №${s.no}, ${fd(s.date)} ${ftime(s.ts)}\n${c ? 'Mijoz: ' + c.name + '\n' : ''}\n`;
-  s.items.forEach((it, i) => { t += `${i + 1}) ${it.name}\n   ${it.desc}\n   ${fq(it.qty)} ${us(it.unit)} × ${fm(it.price)} = ${fm(it.sum)}\n`; });
+  s.items.forEach((it, i) => { t += `${i + 1}) ${it.name}\n   ${it.desc}\n   ${fq(it.qty)} ${us(it.unit)} × ${fu(it.price)} = ${fm(it.sum)}\n`; });
   if (s.discount) t += `\nJami: ${fm(s.gross)}\nChegirma: ${fm(s.discount)}`;
   t += `\nTo‘lanadi: ${fms(s.total)}\nTo‘landi: ${fm(s.paid)}`;
   if (L && L.rem[s.id] > 0) t += `\nShu chekdan qarz: ${fm(L.rem[s.id])}`;

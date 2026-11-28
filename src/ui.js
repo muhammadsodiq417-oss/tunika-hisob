@@ -80,20 +80,22 @@ function confirmBox(title, text, ok='Ha', danger=false){
 }
 
 /* ---------- Kiritish maydonlari ---------- */
+/** dec: kasr xonalar soni (0 — butun son) */
 function fmtInput(v, dec){
+  dec = dec === true ? 3 : (Number(dec) || 0);
   let s = String(v).replace(/[\s ]/g, '').replace(/\./g, ',');
   s = s.replace(dec ? /[^0-9,]/g : /[^0-9]/g, '');
   let [i, ...f] = s.split(',');
   i = i.replace(/^0+(?=\d)/, '');
   let out = group(i, ' ');
-  if (dec && s.includes(',')) out += ',' + f.join('').slice(0, 3);
+  if (dec && s.includes(',')) out += ',' + f.join('').slice(0, dec);
   return out;
 }
-/** money input: data-money (butun) yoki data-dec (kasr) */
+/** data-money: dollar (2 xona), data-dec="4": kasr son */
 function bindInputs(root){
   $$('input[data-money],input[data-dec]', root).forEach(inp => {
     if (inp._b) return; inp._b = true;
-    const dec = inp.hasAttribute('data-dec');
+    const dec = inp.hasAttribute('data-money') ? 2 : (Number(inp.getAttribute('data-dec')) || 3);
     if (inp.value) inp.value = fmtInput(inp.value, dec);
     inp.addEventListener('input', () => {
       const before = inp.value, pos = inp.selectionStart;
@@ -108,7 +110,7 @@ function bindInputs(root){
 }
 const val = (sel, root=document) => { const e = $(sel, root); return e ? e.value : ''; };
 const nval = (sel, root=document) => parseNum(val(sel, root));
-const inMoney = n => n ? fmtInput(String(rnd(n, 2)).replace('.', ','), true) : '';
+const inMoney = n => n ? fmtInput(String(rnd(n, 4)).replace('.', ','), 4) : '';
 
 /* ---------- Ro‘yxat elementlari ---------- */
 function ralChip(code){

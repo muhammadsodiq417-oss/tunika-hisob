@@ -3,7 +3,8 @@
    ========================================================== */
 function shortNum(v){
   const a = Math.abs(v);
-  const s = a >= 1e9 ? rnd(a / 1e9, 1) + ' mlrd' : a >= 1e6 ? rnd(a / 1e6, 1) + ' mln' : a >= 1e3 ? Math.round(a / 1e3) + ' ming' : String(Math.round(a));
+  if (a < 1e4) return fm(v);
+  const s = a >= 1e9 ? rnd(a / 1e9, 1) + ' mlrd' : a >= 1e6 ? rnd(a / 1e6, 1) + ' mln' : rnd(a / 1e3, 1) + ' ming';
   return (v < 0 ? '−' : '') + s.replace('.', ',');
 }
 const profitCls = v => v < 0 ? 'c-loss' : 'c-profit';
@@ -49,7 +50,7 @@ route('/', function viewHome(){
       <a class="icon-btn" href="#/settings" aria-label="Sozlamalar">${ic('gear')}</a></div>
     <div class="hero">
       <div class="hero-label">Bugungi foyda, ${fdLong(t)}</div>
-      <div class="hero-num ${R.profit < 0 ? 'c-loss' : ''}" id="heroNum" data-v="${R.profit}">${fm(R.profit)}<small>so‘m</small></div>
+      <div class="hero-num ${R.profit < 0 ? 'c-loss' : ''}" id="heroNum" data-v="${R.profit}">${fm(R.profit)}<small>$</small></div>
       <div class="hero-meta"><span>Savdo <b class="num">${fm(R.revenue)}</b></span><span><b>${R.count}</b> ta sotuv</span><span>Tushum <b class="num">${fm(R.received)}</b></span></div>
     </div>`;
 
@@ -149,7 +150,7 @@ route('/sale/:id', function viewSale(id){
       ${c ? `<div class="small" style="margin-bottom:8px">Mijoz: <b>${esc(c.name)}</b> ${c.phone ? esc(fPhone(c.phone)) : ''}</div>` : ''}
       ${s.items.map(it => `<div class="it"><div class="n">${esc(it.name)}</div>
         <div class="f"><span>${esc(it.desc)}</span></div>
-        <div class="f"><span>${fq(it.qty)} ${us(it.unit)} × ${fm(it.price)}</span><b>${fm(it.sum)}</b></div></div>`).join('')}
+        <div class="f"><span>${fq(it.qty)} ${us(it.unit)} × ${fu(it.price)}</span><b>${fm(it.sum)}</b></div></div>`).join('')}
       <div class="totals" style="border-top:1px dashed var(--line);padding-top:8px">
         ${s.discount ? `<div class="t"><span>Jami</span><span>${fm(s.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-s.discount)}</span></div>` : ''}
         <div class="t grand"><span>To‘lanadi</span><span>${fms(s.total)}</span></div>
@@ -169,7 +170,7 @@ route('/sale/:id', function viewSale(id){
     <div class="panel no-print"><div class="tbl-wrap"><table class="tbl">
       <tr><th>Mahsulot</th><th class="r">Tannarx</th><th class="r">Foyda</th></tr>
       ${s.items.map(it => { const share = s.gross > 0 ? it.sum / s.gross : 0; const pf = rnd(it.sum - s.discount * share - it.costSum);
-        return `<tr><td>${esc(it.name)}<div class="small muted">${fm(it.cost)} → ${fm(it.price)} / ${us(it.unit)}</div></td><td class="r">${fm(it.costSum)}</td><td class="r ${profitCls(pf)}">${fm(pf)}</td></tr>`; }).join('')}
+        return `<tr><td>${esc(it.name)}<div class="small muted">${fu(it.cost)} → ${fu(it.price)} / ${us(it.unit)}</div></td><td class="r">${fm(it.costSum)}</td><td class="r ${profitCls(pf)}">${fm(pf)}</td></tr>`; }).join('')}
       <tr><td><b>Jami</b>${s.discount ? `<div class="small muted">chegirma hisobga olingan</div>` : ''}</td><td class="r"><b>${fm(s.costTotal)}</b></td><td class="r ${profitCls(s.profit)}"><b>${fm(s.profit)}</b></td></tr>
     </table></div><div class="pad small muted" style="padding-top:0">Ustama: ${s.costTotal > 0 ? fq(markup(s.costTotal, s.total), 1) + '%' : '—'}</div></div>
     <div class="btn-row mt no-print">
@@ -229,7 +230,7 @@ route('/client/:id', function viewClient(id){
     <div class="prof mt-s"><div class="avatar">${esc(initials(c.name))}</div><div style="min-width:0"><h1 class="page-title" style="white-space:normal">${esc(c.name)}</h1>
       <div class="page-sub">${esc(fPhone(c.phone) || 'telefon yo‘q')}${c.address ? ', ' + esc(c.address) : ''}</div></div></div>
     <div class="prof-debt"><div class="lbl">${L.debt > 0 ? 'Qarzi' : L.debt < 0 ? 'Avans (oldindan to‘lagan)' : 'Qarzi yo‘q'}</div>
-      <div class="big" style="color:${L.debt > 0 ? 'var(--yellow)' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> so‘m</small></div></div>`;
+      <div class="big" style="color:${L.debt > 0 ? 'var(--yellow)' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`;
   const body = `${late.length ? `<div class="warn">${ic('alert')} Muddati o‘tgan: ${late.map(s => `№${s.no} (${fd(s.due)})`).join(', ')}</div>` : ''}
     <div class="actions">
       <button class="act" onclick="App.paySheet('${id}')">${ic('coin')}To‘lov olish</button>
@@ -259,7 +260,7 @@ route('/debts', function viewDebts(){
   const od = new Map(overdueList().map(o => [o.c.id, o]));
   const recv = sum(list, c => debts[c.id]);
   const top = topBar('Nasiyalar', {back:'#/more', sub:`${list.length} ta qarzdor`,
-    extra:`<div class="prof-debt"><div class="lbl">Menga qaytishi kerak</div><div class="big" style="color:var(--yellow)">${fm(recv)}<small style="font-size:20px;color:#C5CCD2"> so‘m</small></div></div>`});
+    extra:`<div class="prof-debt"><div class="lbl">Menga qaytishi kerak</div><div class="big" style="color:var(--yellow)">${fm(recv)}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`});
   const body = `<div class="panel">${list.length ? list.map(c => { const o = od.get(c.id); return `
     <div class="row"><a href="#/client/${c.id}" style="display:flex;gap:12px;align-items:center;flex:1;min-width:0;text-decoration:none;color:inherit">
       <div class="avatar">${esc(initials(c.name))}</div>
@@ -277,7 +278,7 @@ route('/suppliers', function viewSuppliers(){
   const list = DB.suppliers.slice().sort((a, b) => (debts[b.id] || 0) - (debts[a.id] || 0));
   const top = topBar('Zavodlar', {back:'', sub:'Zavoddan olingan mahsulot va qarzlarim',
     right:`<button class="icon-btn" onclick="App.supplierSheet()" aria-label="Zavod qo‘shish">${ic('plus')}</button>`,
-    extra:`<div class="prof-debt"><div class="lbl">Zavodlarga qarzim</div><div class="big" style="color:#FFB3BC">${fm(pay)}<small style="font-size:20px;color:#C5CCD2"> so‘m</small></div></div>`});
+    extra:`<div class="prof-debt"><div class="lbl">Zavodlarga qarzim</div><div class="big" style="color:#FFB3BC">${fm(pay)}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`});
   const body = `<div class="btn-row"><a class="btn btn-primary" href="#/purchase">${ic('truck')}Zavoddan kirim</a><button class="btn" onclick="App.supPaySheet()">${ic('coin')}Zavodga to‘lash</button></div>
     <div class="panel mt">${list.length ? list.map(s => { const d = debts[s.id] || 0; return `
       <a class="row" href="#/supplier/${s.id}"><div class="avatar" style="background:var(--graphite);color:#fff">${ic('factory')}</div>
@@ -301,7 +302,7 @@ route('/supplier/:id', function viewSupplier(id){
     <div class="prof mt-s"><div class="avatar">${ic('factory')}</div><div style="min-width:0"><h1 class="page-title" style="white-space:normal">${esc(s.name)}</h1>
       <div class="page-sub">${esc(fPhone(s.phone) || 'telefon yo‘q')}</div></div></div>
     <div class="prof-debt"><div class="lbl">${L.debt >= 0 ? 'Mening qarzim' : 'Oldindan to‘laganim'}</div>
-      <div class="big" style="color:${L.debt > 0 ? '#FFB3BC' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> so‘m</small></div></div>`;
+      <div class="big" style="color:${L.debt > 0 ? '#FFB3BC' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`;
   const body = `<div class="actions">
       <a class="act" href="#/purchase/${id}">${ic('truck')}Kirim</a>
       <button class="act" onclick="App.supPaySheet('${id}')">${ic('coin')}To‘lash</button>
@@ -327,7 +328,7 @@ route('/purchase-view/:id', function viewPurchase(id){
   if (!p) return {top: topBar('Topilmadi', {back:'#/suppliers'}), body: emptyBox('Kirim topilmadi', '')};
   const s = S(p.supplierId) || {name:'—'};
   const top = topBar(`Kirim №${p.no}`, {back:`#/supplier/${p.supplierId}`, sub:`${esc(s.name)}, ${fd(p.date)}`});
-  const body = `<div class="panel">${p.items.map(it => `<div class="line"><div class="row-main"><div class="row-title">${esc(it.name)}</div><div class="desc">${esc(it.desc)}</div><div class="desc">${fq(it.qty)} ${us(it.unit)} × ${fm(it.cost)}</div></div><div class="row-amt">${fm(it.sum)}</div></div>`).join('')}</div>
+  const body = `<div class="panel">${p.items.map(it => `<div class="line"><div class="row-main"><div class="row-title">${esc(it.name)}</div><div class="desc">${esc(it.desc)}</div><div class="desc">${fq(it.qty)} ${us(it.unit)} × ${fu(it.cost)}</div></div><div class="row-amt">${fm(it.sum)}</div></div>`).join('')}</div>
     <div class="panel pad mt totals"><div class="t grand" style="margin:0;border:0;padding-top:0"><span>Jami</span><span>${fms(p.total)}</span></div><div class="t"><span>Shu zahoti to‘langan</span><span>${fm(p.paid)}</span></div></div>
     ${p.note ? `<div class="note mt">${esc(p.note)}</div>` : ''}
     <button class="btn btn-danger btn-block mt" onclick="App.delPurchase('${p.id}')">${ic('trash')}Kirimni o‘chirish</button>
@@ -352,7 +353,7 @@ route('/products', function viewProducts(){
     <div class="panel">${list.length ? list.map(p => { const low = p.stock <= 0 || (p.minStock > 0 && p.stock <= p.minStock); return `
       <a class="row" href="#/product/${p.id}">${ralChip(p.ral)}
         <div class="row-main"><div class="row-title">${esc(p.name)}</div><div class="row-sub ${low ? 'stock-low' : ''}">${esc(stockText(p))}</div></div>
-        <div class="row-end"><div class="row-amt">${fm(p.price)}<span class="small muted"> /${us(p.unit)}</span></div><div class="row-amt-sub">tannarx ${fm(p.cost)}, +${fq(markup(p.cost, p.price), 1)}%</div></div></a>`; }).join('')
+        <div class="row-end"><div class="row-amt">${fu(p.price)}<span class="small muted"> /${us(p.unit)}</span></div><div class="row-amt-sub">tannarx ${fu(p.cost)}, +${fq(markup(p.cost, p.price), 1)}%</div></div></a>`; }).join('')
       : emptyBox(DB.products.length ? 'Topilmadi' : 'Mahsulot yo‘q', DB.products.length ? '' : 'Zavoddan olinadigan mahsulotlarni qo‘shing: profnastil, tunika, profil, aksessuarlar.', DB.products.length ? '' : `<br><button class="btn btn-primary" onclick="App.productSheet()">Mahsulot qo‘shish</button>`)}</div>
     ${DB.products.some(p => p.archived) ? `<p class="small muted center mt">Arxivda: ${DB.products.filter(p => p.archived).map(p => `<a href="#/product/${p.id}">${esc(p.name)}</a>`).join(', ')}</p>` : ''}`;
   return {top, body};
@@ -375,9 +376,9 @@ route('/product/:id', function viewProduct(id){
     right:`<button class="icon-btn" onclick="App.productSheet('${id}')" aria-label="Tahrirlash">${ic('edit')}</button>`,
     extra:`<div class="prof-debt"><div class="lbl">Qoldiq</div><div class="big" style="color:${p.stock <= 0 ? '#FFB3BC' : '#fff'}">${fq(p.stock)}<small style="font-size:20px;color:#C5CCD2"> ${us(p.unit)}</small></div>${p.packSize > 0 ? `<div class="page-sub">${esc(stockText(p))}</div>` : ''}</div>`});
   const body = `<div class="panel kpi">
-      <div><div class="lbl">Tannarx (1 ${us(p.unit)})</div><div class="val">${fm(p.cost)}</div></div>
-      <div><div class="lbl">Sotuv narxi</div><div class="val">${fm(p.price)}</div></div>
-      <div><div class="lbl">1 ${us(p.unit)} dan foyda</div><div class="val ${profitCls(p.price - p.cost)}">${fm(p.price - p.cost)}</div></div>
+      <div><div class="lbl">Tannarx (1 ${us(p.unit)})</div><div class="val">${fu(p.cost)}</div></div>
+      <div><div class="lbl">Sotuv narxi</div><div class="val">${fu(p.price)}</div></div>
+      <div><div class="lbl">1 ${us(p.unit)} dan foyda</div><div class="val ${profitCls(p.price - p.cost)}">${fu(p.price - p.cost)}</div></div>
       <div><div class="lbl">Ustama</div><div class="val">${fq(markup(p.cost, p.price), 1)}%</div></div>
       ${p.packSize > 0 ? `<div><div class="lbl">Pochkada</div><div class="val">${fq(p.packSize)} ${us(p.unit)}</div></div><div><div class="lbl">1 pochka narxi</div><div class="val">${shortNum(p.packSize * p.price)}</div></div>` : ''}
       ${p.unit === 'm2' && p.width > 0 ? `<div><div class="lbl">Foydali eni</div><div class="val">${fq(p.width)} m</div></div><div><div class="lbl">1 pogon metr</div><div class="val">${shortNum(p.width * p.price)}</div></div>` : ''}
@@ -451,7 +452,7 @@ route('/reports', function viewReports(){
   const body = `<div class="pill-row">${[['today','Bugun'],['week','7 kun'],['month','Shu oy'],['pmonth','O‘tgan oy'],['year','Shu yil'],['all','Hammasi'],['custom','Sana tanlash']].map(([k, n]) => `<button class="pill" aria-pressed="${repFilter.p === k}" onclick="repFilter.p='${k}';render()">${n}</button>`).join('')}</div>
     ${repFilter.p === 'custom' ? `<div class="grid2"><label class="field"><span>Dan</span><input class="inp" type="date" value="${a}" onchange="repFilter.a=this.value;render()"></label><label class="field"><span>Gacha</span><input class="inp" type="date" value="${b}" onchange="repFilter.b=this.value;render()"></label></div>` : ''}
     <div class="panel kpi">
-      <div class="wide"><div class="lbl">Sof foyda (foyda − xarajat)</div><div class="val ${R.net < 0 ? 'c-loss' : ''}">${fm(R.net)}<small style="font-size:20px;color:#C5CCD2"> so‘m</small></div></div>
+      <div class="wide"><div class="lbl">Sof foyda (foyda − xarajat)</div><div class="val ${R.net < 0 ? 'c-loss' : ''}">${fm(R.net)}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>
       <div><div class="lbl">Savdo</div><div class="val">${shortNum(R.revenue)}</div></div>
       <div><div class="lbl">Tannarx</div><div class="val">${shortNum(R.cost)}</div></div>
       <div><div class="lbl">Yalpi foyda</div><div class="val ${profitCls(R.profit)}">${shortNum(R.profit)}</div></div>

@@ -22,17 +22,18 @@ try:
 
         print('== Yaxlitlash va formatlash')
         r = pg.evaluate('''() => ({
-          a: rnd(1.005, 2), b: rnd(-2.5), c: rnd(51.74999999999999, 3), d: fm(4398750), e: fq(51.75), f: parseNum('1 250 000,5'),
+          a: rnd(1.005, 2), b: rnd(-2.5, 0), c: rnd(51.74999999999999, 3), d: fm(4398.5), e: fq(51.75), u1: fu(0.025), u2: fu(4.9), u3: fu(12), f: parseNum('1 250 000,5'),
           g: calcQty({unit:'m2', width:1.15, packSize:0}, 'sheet', {count:'10', len:'4,5'}).qty,
           h: calcQty({unit:'m', packSize:36}, 'pack', {packs:'3'}).qty,
           i: calcQty({unit:'m', packSize:36}, 'piece', {count:'15', len:'3'}).qty,
           j: normPhone('90 123 45 67'), k: normPhone('+998 (90) 123-45-67'), l: markup(52000, 60000),
-          m: smsText("{dokon}: Hurmatli {ism}, qarz {jami_qarz} so‘m", {ism:'Akmal', jami_qarz: smsMoney(1250000)}),
+          m: smsText("{dokon}: Hurmatli {ism}, qarz {jami_qarz} $", {ism:'Akmal', jami_qarz: smsMoney(1250.5)}),
         })''')
         check('rnd(1.005,2)=1.01', r['a'] == 1.01, r['a'])
         check('rnd(-2.5)=-3 (noldan uzoqqa)', r['b'] == -3, r['b'])
         check('51.749999..→51.75', r['c'] == 51.75, r['c'])
-        check('fm guruhlash', r['d'] == '4 398 750', repr(r['d']))
+        check('dollar: 4 398,50', r['d'] == '4 398,50', repr(r['d']))
+        check('birlik narx 0,025 / 4,90 / 12,00', (r['u1'], r['u2'], r['u3']) == ('0,025', '4,90', '12,00'), (r['u1'], r['u2'], r['u3']))
         check('fq vergul', r['e'] == '51,75', r['e'])
         check('parseNum', r['f'] == 1250000.5, r['f'])
         check('10 list × 4,5 m × 1,15 = 51,75 m²', r['g'] == 51.75, r['g'])
@@ -41,27 +42,27 @@ try:
         check('telefon 9 xonali', r['j'] == '+998901234567', r['j'])
         check('telefon formatli', r['k'] == '+998901234567', r['k'])
         check('ustama 15,4%', r['l'] == 15.4, r['l'])
-        check('SMS: lotin apostrof, oddiy bo‘sh joy', r['m'] == "Tunika: Hurmatli Akmal, qarz 1 250 000 so'm", r['m'])
+        check('SMS: lotin apostrof, oddiy bo‘sh joy', r['m'] == "Tunika: Hurmatli Akmal, qarz 1 250,50 $", r['m'])
 
         print('== Sotuv / nasiya / zavod hisobi')
         r = pg.evaluate('''async () => {
           DB = freshDB();
-          DB.products.push({id:'p1', name:'S-8', unit:'m2', width:1.15, packSize:0, cost:52000, price:60000, stock:0, minStock:0});
-          DB.products.push({id:'p2', name:'CD', unit:'m', width:0, packSize:36, cost:6500, price:7800, stock:0, minStock:0});
-          DB.suppliers.push({id:'s1', name:'Zavod', openingDebt:1000000});
-          DB.clients.push({id:'c1', name:'Akmal', phone:'+998900000001', openingDebt:500000});
+          DB.products.push({id:'p1', name:'S-8', unit:'m2', width:1.15, packSize:0, cost:4.2, price:4.9, stock:0, minStock:0});
+          DB.products.push({id:'p2', name:'CD', unit:'m', width:0, packSize:36, cost:0.52, price:0.63, stock:0, minStock:0});
+          DB.suppliers.push({id:'s1', name:'Zavod', openingDebt:80});
+          DB.clients.push({id:'c1', name:'Akmal', phone:'+998900000001', openingDebt:40});
           const L = (pid, mode, f) => { const p = P(pid); const r = calcQty(p, mode, f); return {pid, name:p.name, unit:p.unit, mode, f, qty:r.qty, desc:r.desc}; };
           // Kirim 1: 100 m² × 52 000, 2 mln to'landi
-          createPurchase({supplierId:'s1', date:'2026-11-01', items:[{...L('p1','direct',{qty:'100'}), cost:52000}], paid:2000000});
+          createPurchase({supplierId:'s1', date:'2026-11-01', items:[{...L('p1','direct',{qty:'100'}), cost:4.2}], paid:160});
           // Kirim 2: 100 m² × 54 000 → o'rtacha 53 000
-          createPurchase({supplierId:'s1', date:'2026-11-02', items:[{...L('p1','direct',{qty:'100'}), cost:54000}], paid:0});
-          createPurchase({supplierId:'s1', date:'2026-11-02', items:[{...L('p2','pack',{packs:'10'}), cost:6500}], paid:0});
+          createPurchase({supplierId:'s1', date:'2026-11-02', items:[{...L('p1','direct',{qty:'100'}), cost:4.4}], paid:0});
+          createPurchase({supplierId:'s1', date:'2026-11-02', items:[{...L('p2','pack',{packs:'10'}), cost:0.52}], paid:0});
           const avgCost = P('p1').cost, stock1 = P('p1').stock, stock2 = P('p2').stock;
           // Sotuv: 10 list × 4,5 m (51,75 m²) × 60 000 + 2 pochka CD (72 m) × 7800, chegirma 5 000, 1 mln to'landi
-          const s = createSale({clientId:'c1', date:'2026-11-03', items:[{...L('p1','sheet',{count:'10',len:'4,5'}), price:60000, cost:P('p1').cost}, {...L('p2','pack',{packs:'2'}), price:7800, cost:P('p2').cost}], discount:5000, paid:1000000, method:'naqd', due:'2026-11-10'});
-          addPayment('c1', 300000, 'karta', '2026-11-05', '');
-          DB.supPayments.push({id:'sp1', date:'2026-11-05', ts:1, supplierId:'s1', amount:5000000, method:'naqd'});
-          DB.expenses.push({id:'e1', date:'2026-11-03', ts:1, cat:'Transport', amount:100000});
+          const s = createSale({clientId:'c1', date:'2026-11-03', items:[{...L('p1','sheet',{count:'10',len:'4,5'}), price:4.9, cost:P('p1').cost}, {...L('p2','pack',{packs:'2'}), price:0.63, cost:P('p2').cost}], discount:0.94, paid:100, method:'naqd', due:'2026-11-10'});
+          addPayment('c1', 30, 'karta', '2026-11-05', '');
+          DB.supPayments.push({id:'sp1', date:'2026-11-05', ts:1, supplierId:'s1', amount:400, method:'naqd'});
+          DB.expenses.push({id:'e1', date:'2026-11-03', ts:1, cat:'Transport', amount:8});
           const cl = clientLedger('c1'), sl = supplierLedger('s1'), R = report('2026-11-01','2026-11-30');
           const out = {avgCost, stock1, stock2, after1: P('p1').stock, after2: P('p2').stock, s, debt: cl.debt, rem: cl.rem[s.id], openRem: cl.openRem,
             supDebt: sl.debt, R: {revenue:R.revenue, cost:R.cost, profit:R.profit, net:R.net, vol:R.vol, received:R.received}};
@@ -70,29 +71,29 @@ try:
           return out;
         }''')
         s = r['s']
-        check('o‘rtacha tannarx 53 000', r['avgCost'] == 53000, r['avgCost'])
+        check('o‘rtacha tannarx 4,30', r['avgCost'] == 4.3, r['avgCost'])
         check('kirimdan qoldiq 200 m²', r['stock1'] == 200, r['stock1'])
         check('10 pochka CD = 360 m', r['stock2'] == 360, r['stock2'])
         # 51.75*60000 = 3 105 000; 72*7800 = 561 600; gross 3 666 600; -5000 = 3 661 600
-        check('sotuv jami 3 666 600', s['gross'] == 3666600, s['gross'])
-        check('chegirmadan keyin 3 661 600', s['total'] == 3661600, s['total'])
+        check('sotuv jami 253,58+45,36=298,94', s['gross'] == 298.94, s['gross'])
+        check('chegirmadan keyin 298,00', s['total'] == 298, s['total'])
         # tannarx: 51.75*53000 = 2 742 750; 72*6500 = 468 000 → 3 210 750
-        check('tannarx 3 210 750', s['costTotal'] == 3210750, s['costTotal'])
-        check('foyda 450 850', s['profit'] == 450850, s['profit'])
+        check('tannarx 222,53+37,44=259,97', s['costTotal'] == 259.97, s['costTotal'])
+        check('foyda 38,03', s['profit'] == 38.03, s['profit'])
         check('ombor: 200-51,75=148,25', r['after1'] == 148.25, r['after1'])
         check('ombor: 360-72=288 m', r['after2'] == 288, r['after2'])
         # mijoz: eski 500 000 + 3 661 600 - 1 000 000 - 300 000 = 2 861 600
-        check('mijoz qarzi 2 861 600', r['debt'] == 2861600, r['debt'])
+        check('mijoz qarzi 40+298-100-30=208', r['debt'] == 208, r['debt'])
         check('FIFO: eski qarz yopildi', r['openRem'] == 0, r['openRem'])
-        check('FIFO: chek qoldig‘i 2 861 600', r['rem'] == 2861600, r['rem'])
+        check('FIFO: chek qoldig‘i 208', r['rem'] == 208, r['rem'])
         # zavod: 1 000 000 + 5 200 000 + 5 400 000 + 2 340 000 - 2 000 000 - 5 000 000 = 6 940 000
-        check('zavodga qarz 6 940 000', r['supDebt'] == 6940000, r['supDebt'])
-        check('hisobot savdo', r['R']['revenue'] == 3661600, r['R'])
-        check('hisobot sof foyda 350 850', r['R']['net'] == 350850, r['R']['net'])
+        check('zavodga qarz 567,20', r['supDebt'] == 567.2, r['supDebt'])
+        check('hisobot savdo 298', r['R']['revenue'] == 298, r['R'])
+        check('hisobot sof foyda 30,03', r['R']['net'] == 30.03, r['R']['net'])
         check('hajm m² 51,75 / m 72', r['R']['vol']['m2'] == 51.75 and r['R']['vol']['m'] == 72, r['R']['vol'])
-        check('tushum 1 300 000', r['R']['received'] == 1300000, r['R']['received'])
+        check('tushum 130', r['R']['received'] == 130, r['R']['received'])
         check('o‘chirish: ombor qaytdi', r['afterDel']['st1'] == 200 and r['afterDel']['st2'] == 360, r['afterDel'])
-        check('o‘chirish: qarz qaytdi', r['afterDel']['debt'] == 500000 - 300000, r['afterDel'])
+        check('o‘chirish: qarz qaytdi (40-30)', r['afterDel']['debt'] == 10, r['afterDel'])
 
         print('== Sahifalar (namuna ma’lumot bilan)')
         pg.evaluate('async () => { DB = freshDB(); await save(); }')
@@ -121,7 +122,7 @@ try:
         pg.fill('.sheet.show [data-k="count"]', '12'); pg.fill('.sheet.show [data-k="len"]', '5'); pg.wait_for_timeout(150)
         pg.screenshot(path=f'{SHOTS}/f_qty.png')
         calc = pg.inner_text('.sheet.show #qc')
-        check('jonli hisob: 12×5×1,15=69 m²', '69 m²' in calc, calc)
+        check('jonli hisob: 12×5×1,15=69 m², 338,10 $', '69 m²' in calc and '338,10' in calc, calc)
         pg.click('.sheet.show [data-ok]'); pg.wait_for_timeout(400)
         pg.click('text=Hammasi nasiyaga'); pg.wait_for_timeout(200)
         pg.screenshot(path=f'{SHOTS}/f_sale.png', full_page=True)

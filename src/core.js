@@ -38,9 +38,9 @@ const METHODS = {naqd:'Naqd', karta:'Karta', otkazma:'O‘tkazma'};
 const EXP_CATS = ['Transport','Yuk tushirish','Ijara','Kommunal','Telefon/internet','Soliq','Boshqa'];
 
 const DEFAULT_SMS = {
-  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} so'm. To'landi: {tolandi} so'm. Umumiy qarzingiz: {jami_qarz} so'm. Rahmat! Tel: {tel}",
-  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} so'm. Iltimos, to'lovni amalga oshiring. Tel: {tel}",
-  pay:  "{dokon}: Hurmatli {ism}, {summa} so'm to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} so'm. Rahmat!",
+  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} $. To'landi: {tolandi} $. Umumiy qarzingiz: {jami_qarz} $. Rahmat! Tel: {tel}",
+  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} $. Iltimos, to'lovni amalga oshiring. Tel: {tel}",
+  pay:  "{dokon}: Hurmatli {ism}, {summa} $ to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} $. Rahmat!",
 };
 
 function freshDB(){
@@ -62,13 +62,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** Aniq yaxlitlash: 1.005 -> 1.01 (float xatosiz) */
-function rnd(n, d=0){
+function rnd(n, d=2){
   n = Number(n);
   if (!isFinite(n) || Math.abs(n) < 1e-9) return 0;
-  const s = n < 0 ? -1 : 1, a = Math.abs(n);
+  // 15 xonali aniqlikka keltirib olamiz: 51.75*4.3 = 222.52499999999998 -> 222.525
+  const s = n < 0 ? -1 : 1, a = Number(Math.abs(n).toPrecision(15));
   return s * Number(Math.round(Number(a + 'e' + d)) + 'e-' + d);
 }
-const sum = (arr, f) => arr.reduce((t, x) => t + (Number(f(x)) || 0), 0);
+/** Yig‘indi (float shovqinisiz) */
+const sum = (arr, f) => rnd(arr.reduce((t, x) => t + (Number(f(x)) || 0), 0), 6);
 
 /** "1 250 000,5" -> 1250000.5 */
 function parseNum(v){
@@ -81,13 +83,20 @@ function parseNum(v){
   return isFinite(n) ? n : 0;
 }
 function group(intStr, sep){ return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, sep); }
-/** Pul: 4 398 750 */
+/** Pul (AQSh dollari, sentgacha): 4 398,75 */
+const CUR = '$';
 function fm(n, sep=' '){
-  const v = rnd(n, 0);
-  const s = group(String(Math.abs(v)), sep);
-  return (v < 0 ? '−' : '') + s;
+  const v = rnd(n, 2);
+  const [i, c] = Math.abs(v).toFixed(2).split('.');
+  return (v < 0 ? '−' : '') + group(i, sep) + ',' + c;
 }
-const fms = n => fm(n) + ' so‘m';
+const fms = n => fm(n) + ' ' + CUR;
+/** Birlik narxi: 4,90 yoki 0,025 (4 xonagacha) */
+function fu(n){
+  const v = rnd(n, 4);
+  const [i, f] = Math.abs(v).toFixed(4).replace(/0{1,2}$/, '').split('.');
+  return (v < 0 ? '−' : '') + group(i, ' ') + ',' + f;
+}
 /** Miqdor: 51,75 (3 xonagacha) */
 function fq(n, d=3){
   const v = rnd(n, d);
@@ -313,14 +322,14 @@ function createSale(d){
     const cost = it.cost ?? (p ? p.cost : 0);
     return {
       pid: it.pid, name: it.name, unit: it.unit, mode: it.mode, desc: it.desc,
-      f: it.f, qty: rnd(it.qty, 3), price: rnd(it.price, 2), cost: rnd(cost, 2),
+      f: it.f, qty: rnd(it.qty, 3), price: rnd(it.price, 4), cost: rnd(cost, 4),
       sum: rnd(it.qty * it.price), costSum: rnd(it.qty * cost),
     };
   });
-  const gross = sum(items, i => i.sum);
+  const gross = rnd(sum(items, i => i.sum));
   const discount = Math.min(rnd(d.discount || 0), gross);
   const total = rnd(gross - discount);
-  const costTotal = sum(items, i => i.costSum);
+  const costTotal = rnd(sum(items, i => i.costSum));
   const paid = Math.max(0, rnd(d.paid || 0));
   DB.settings.saleNo = (DB.settings.saleNo || 0) + 1;
   const sale = {
@@ -350,19 +359,19 @@ function addPayment(cid, amount, method, date, note){
 function createPurchase(d){
   const items = d.items.map(it => ({
     pid: it.pid, name: it.name, unit: it.unit, mode: it.mode, desc: it.desc, f: it.f,
-    qty: rnd(it.qty, 3), cost: rnd(it.cost, 2), sum: rnd(it.qty * it.cost),
+    qty: rnd(it.qty, 3), cost: rnd(it.cost, 4), sum: rnd(it.qty * it.cost),
   }));
-  const total = sum(items, i => i.sum);
+  const total = rnd(sum(items, i => i.sum));
   DB.settings.purNo = (DB.settings.purNo || 0) + 1;
   const pur = {id: uid(), no: DB.settings.purNo, date: d.date || today(), ts: Date.now(), supplierId: d.supplierId, items, total, paid: rnd(d.paid || 0), note: d.note || ''};
   for (const it of items){
     const p = P(it.pid); if (!p) continue;
     const before = Math.max(0, p.stock);
     if (DB.settings.costMethod === 'last' || before <= 0) p.cost = it.cost;
-    else p.cost = rnd((before * p.cost + it.qty * it.cost) / (before + it.qty), 2);
+    else p.cost = rnd((before * p.cost + it.qty * it.cost) / (before + it.qty), 4);
     p.stock = rnd(p.stock + it.qty, 3);
   }
-  d.items.forEach(it => { const p = P(it.pid); if (p && it.newPrice > 0) p.price = rnd(it.newPrice, 2); });
+  d.items.forEach(it => { const p = P(it.pid); if (p && it.newPrice > 0) p.price = rnd(it.newPrice, 4); });
   DB.purchases.push(pur);
   if (pur.paid > 0) DB.supPayments.push({id: uid(), date: pur.date, ts: pur.ts, supplierId: pur.supplierId, amount: pur.paid, method: d.method || 'naqd', purchaseId: pur.id, note: 'Kirim №' + pur.no});
   return pur;
@@ -382,8 +391,8 @@ function report(a, b){
   const pays = DB.payments.filter(p => inRange(p.date, a, b));
   const sp = DB.supPayments.filter(p => inRange(p.date, a, b));
   const purs = DB.purchases.filter(p => inRange(p.date, a, b));
-  const revenue = sum(sales, s => s.total), cost = sum(sales, s => s.costTotal), profit = sum(sales, s => s.profit);
-  const expense = sum(exps, e => e.amount);
+  const revenue = rnd(sum(sales, s => s.total)), cost = rnd(sum(sales, s => s.costTotal)), profit = rnd(sum(sales, s => s.profit));
+  const expense = rnd(sum(exps, e => e.amount));
   const vol = {m2:0, m:0, dona:0};
   const byProd = {}, byClient = {};
   for (const s of sales){

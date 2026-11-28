@@ -4,7 +4,7 @@ Tunika va profil savdosi uchun hisob-kitob ilovasi: mahsulot zavoddan olinadi, u
 
 ## Nimalar bor
 - **Mahsulot va ombor**: kv. metr, metr va dona birliklari. Pochkada necha metr ekanini kiritasiz, list uchun foydali eni (masalan S-8: 1,15 m). RAL rangi, qalinligi, kam qolganda ogohlantirish.
-- **Sotuv**: “List × uzunlik”, “Pochka”, “Dona × uzunlik” yoki to‘g‘ridan-to‘g‘ri m²/metr kiritiladi, ilova hammasini o‘zi hisoblaydi. Narx, tannarx va foyda sotuv paytida ko‘rinib turadi. Chegirma, qisman to‘lov, nasiya muddati.
+- **Sotuv**: “List × uzunlik”, “Pochka”, “Dona × uzunlik” yoki to‘g‘ridan-to‘g‘ri m²/metr kiritiladi, ilova hammasini o‘zi hisoblaydi. Hamma narxlar AQSh dollarida (sentgacha aniq, kichik narxlar 4 xonagacha: 0,025 $). Narx, tannarx va foyda sotuv paytida ko‘rinib turadi. Chegirma, qisman to‘lov, nasiya muddati.
 - **Mijozlar bazasi va nasiya**: har bir mijozning qarzi, eski qarzi, akt sverka (qoldiq bilan), muddati o‘tgan nasiyalar.
 - **Zavoddan kirim va zavodga qarzlarim**: kirim, to‘lov, akt sverka. Tannarx o‘rtacha narx usulida hisoblanadi (sozlamalarda “oxirgi kirim narxi”ni tanlash ham mumkin).
 - **Foyda**: bugungi foyda, oylik yalpi va sof foyda (xarajatlar ayirilgan), mahsulot va mijozlar kesimida.

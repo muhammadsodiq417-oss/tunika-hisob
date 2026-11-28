@@ -155,43 +155,43 @@ App.loadDemo = async function(){
   if (Sync.signedIn() && !(await confirmBox('Namuna ma’lumot', 'Namuna serverga ham yoziladi. Keyin “Hamma ma’lumotni o‘chirish” bilan tozalaysiz.', 'Yuklash'))) return;
   const t = today(), d = k => addDays(t, -k);
   const mk = (o) => { const id = uid(); DB.products.push({id, created:d(30), stock:0, archived:false, minStock:0, thick:0, width:0, packSize:0, ral:'', ...o}); return id; };
-  const p1 = mk({name:'Profnastil S-8 0,40 mm', cat:'Profnastil', unit:'m2', width:1.15, cost:52000, price:60000, ral:'3005', thick:0.4, minStock:80});
-  const p2 = mk({name:'Profnastil NS-35 0,45 mm', cat:'Profnastil', unit:'m2', width:1.0, cost:58000, price:67000, ral:'ZN', thick:0.45});
-  const p3 = mk({name:'Metallocherepitsa Monterrey', cat:'Metallocherepitsa', unit:'m2', width:1.1, cost:68000, price:79000, ral:'6005', thick:0.45});
-  const p4 = mk({name:'CD profil 60×27', cat:'Profil', unit:'m', packSize:36, cost:6500, price:7800});
-  const p5 = mk({name:'UD profil 28×27', cat:'Profil', unit:'m', packSize:60, cost:4800, price:5800});
-  const p6 = mk({name:'Konyok 2 m', cat:'Aksessuar', unit:'dona', cost:38000, price:48000, ral:'3005', minStock:10});
-  const p7 = mk({name:'Samorez 4,8×29 krovelniy', cat:'Samorez', unit:'dona', packSize:250, cost:220, price:300});
+  const p1 = mk({name:'Profnastil S-8 0,40 mm', cat:'Profnastil', unit:'m2', width:1.15, cost:4.2, price:4.9, ral:'3005', thick:0.4, minStock:80});
+  const p2 = mk({name:'Profnastil NS-35 0,45 mm', cat:'Profnastil', unit:'m2', width:1.0, cost:4.7, price:5.4, ral:'ZN', thick:0.45});
+  const p3 = mk({name:'Metallocherepitsa Monterrey', cat:'Metallocherepitsa', unit:'m2', width:1.1, cost:5.5, price:6.4, ral:'6005', thick:0.45});
+  const p4 = mk({name:'CD profil 60×27', cat:'Profil', unit:'m', packSize:36, cost:0.52, price:0.63});
+  const p5 = mk({name:'UD profil 28×27', cat:'Profil', unit:'m', packSize:60, cost:0.39, price:0.47});
+  const p6 = mk({name:'Konyok 2 m', cat:'Aksessuar', unit:'dona', cost:3.05, price:3.9, ral:'3005', minStock:10});
+  const p7 = mk({name:'Samorez 4,8×29 krovelniy', cat:'Samorez', unit:'dona', packSize:250, cost:0.018, price:0.025});
   const s1 = uid(), s2 = uid();
   DB.suppliers.push({id:s1, name:'Po‘lat Profil zavodi', phone:'+998900000101', openingDebt:0, note:'', created:d(30)},
-                    {id:s2, name:'Rux-Metall', phone:'+998900000102', openingDebt:4500000, note:'', created:d(30)});
+                    {id:s2, name:'Rux-Metall', phone:'+998900000102', openingDebt:360, note:'', created:d(30)});
   const line = (pid, mode, f) => { const p = P(pid); const r = calcQty(p, mode, f); return {pid, name:p.name, unit:p.unit, mode, f, qty:r.qty, desc:r.desc}; };
   const pur = (sid, date, items, paid) => createPurchase({supplierId:sid, date, items, paid});
-  pur(s1, d(20), [ {...line(p1, 'direct', {qty:'800'}), cost:52000}, {...line(p2, 'direct', {qty:'300'}), cost:58000} ], 40000000);
-  pur(s1, d(12), [ {...line(p3, 'direct', {qty:'250'}), cost:68000}, {...line(p1, 'direct', {qty:'200'}), cost:53500} ], 15000000);
-  pur(s2, d(18), [ {...line(p4, 'pack', {packs:'20'}), cost:6500}, {...line(p5, 'pack', {packs:'10'}), cost:4800}, {...line(p6, 'direct', {qty:'40'}), cost:38000}, {...line(p7, 'pack', {packs:'20'}), cost:220} ], 4000000);
+  pur(s1, d(20), [ {...line(p1, 'direct', {qty:'800'}), cost:4.2}, {...line(p2, 'direct', {qty:'300'}), cost:4.7} ], 3200);
+  pur(s1, d(12), [ {...line(p3, 'direct', {qty:'250'}), cost:5.5}, {...line(p1, 'direct', {qty:'200'}), cost:4.3} ], 1200);
+  pur(s2, d(18), [ {...line(p4, 'pack', {packs:'20'}), cost:0.52}, {...line(p5, 'pack', {packs:'10'}), cost:0.39}, {...line(p6, 'direct', {qty:'40'}), cost:3.05}, {...line(p7, 'pack', {packs:'20'}), cost:0.018} ], 320);
   const cl = [['Akmal usta', '+998900000001', 'Farg‘ona, Yangi hayot'], ['Shavkat aka', '+998900000002', 'Marg‘ilon'], ['Dilshod qurilish', '+998900000003', 'Quvasoy'], ['Rustam (dala hovli)', '+998900000004', 'Toshloq']]
     .map(([name, phone, address]) => { const id = uid(); DB.clients.push({id, name, phone, address, openingDebt:0, note:'', created:d(25)}); return id; });
-  DB.clients[1].openingDebt = 1200000;
+  DB.clients[1].openingDebt = 95;
   const sale = (cid, date, items, paidK, due) => {
     const its = items.map(([pid, mode, f, price]) => { const l = line(pid, mode, f); return {...l, price: price || P(pid).price, cost: P(pid).cost}; });
     const total = sum(its, i => rnd(i.qty * i.price));
-    return createSale({clientId:cid, date, items:its, paid: Math.round(total * paidK), due});
+    return createSale({clientId:cid, date, items:its, paid: rnd(total * paidK), due});
   };
   sale(cl[0], d(14), [[p1, 'sheet', {count:'24', len:'4.5'}], [p6, 'direct', {qty:'8'}], [p7, 'pack', {packs:'2'}]], 1);
   sale(cl[1], d(11), [[p3, 'sheet', {count:'30', len:'3.6'}], [p6, 'direct', {qty:'6'}]], 0.5, d(4));
   sale(null, d(9), [[p4, 'pack', {packs:'3'}], [p5, 'pack', {packs:'2'}]], 1);
   sale(cl[2], d(7), [[p2, 'sheet', {count:'40', len:'6'}], [p7, 'pack', {packs:'3'}]], 0.3, d(1));
-  sale(cl[3], d(5), [[p1, 'sheet', {count:'16', len:'5'}, 59000]], 1);
+  sale(cl[3], d(5), [[p1, 'sheet', {count:'16', len:'5'}, 4.8]], 1);
   sale(cl[0], d(3), [[p1, 'sheet', {count:'18', len:'4.2'}], [p6, 'direct', {qty:'5'}]], 0, addDays(t, 10));
   sale(null, d(1), [[p4, 'piece', {count:'15', len:'3'}]], 1);
   sale(cl[2], t, [[p3, 'sheet', {count:'12', len:'4'}], [p7, 'direct', {qty:'120'}]], 0.5, addDays(t, 7));
-  addPayment(cl[1], 2000000, 'naqd', d(6), '');
-  addPayment(cl[2], 3000000, 'karta', d(2), '');
-  DB.supPayments.push({id:uid(), date:d(8), ts:Date.now(), supplierId:s2, amount:3000000, method:'otkazma', note:''});
-  DB.expenses.push({id:uid(), date:d(14), ts:Date.now(), cat:'Transport', amount:350000, note:'Zavoddan olib kelish'},
-                   {id:uid(), date:d(7), ts:Date.now(), cat:'Yuk tushirish', amount:150000, note:''},
-                   {id:uid(), date:d(2), ts:Date.now(), cat:'Transport', amount:200000, note:''});
+  addPayment(cl[1], 160, 'naqd', d(6), '');
+  addPayment(cl[2], 240, 'karta', d(2), '');
+  DB.supPayments.push({id:uid(), date:d(8), ts:Date.now(), supplierId:s2, amount:240, method:'otkazma', note:''});
+  DB.expenses.push({id:uid(), date:d(14), ts:Date.now(), cat:'Transport', amount:28, note:'Zavoddan olib kelish'},
+                   {id:uid(), date:d(7), ts:Date.now(), cat:'Yuk tushirish', amount:12, note:''},
+                   {id:uid(), date:d(2), ts:Date.now(), cat:'Transport', amount:16, note:''});
   if (!DB.settings.shop) DB.settings.shop = 'Tunika Profil';
   DB.settings.demo = true;
   await commit('Namuna ma’lumot yuklandi'); go('#/');
