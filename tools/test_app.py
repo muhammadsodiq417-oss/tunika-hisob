@@ -121,6 +121,28 @@ try:
         check('akt sverka oxirgi qoldiq = qarz', r['bals'][-1] == 93.71, r['bals'])
         check('zavod: 0,1 + 0,07 - 0,2 = -0,03', r['sup'] == -0.03, r['sup'])
         check('ko‘rinishi “93,71 $”', r['shown'] == '93,71\u00a0$', repr(r['shown']))
+        print('== Dollar kursi')
+        r = pg.evaluate('''() => {
+          DB = freshDB(); DB.settings.rate = 12850;
+          DB.products.push({id:'p1', name:'S-8', unit:'m2', width:1.15, packSize:0, cost:4.2, price:4.9, stock:1000, minStock:0});
+          DB.clients.push({id:'c1', name:'Ali', phone:'+998900000001', openingDebt:0});
+          const s = createSale({clientId:'c1', date:'2026-11-10', items:[{pid:'p1', name:'S-8', unit:'m2', mode:'direct', f:{}, qty:69, desc:'', price:4.9, cost:4.2}], discount:0, paid: toUsd(3000000), payFx:{cur:'som', som:3000000, rate:12850}});
+          addPayment('c1', toUsd(1000000), 'naqd', '2026-11-11', '', {cur:'som', som:1000000, rate:12850});
+          const L = clientLedger('c1');
+          const pays = DB.payments.map(p => [p.amount, p.cur, p.som, p.rate]);
+          const sms = smsText(DEFAULT_SMS.sale, {ism:'Ali', ...smsFx('summa', s.total), ...smsFx('tolandi', s.paid), ...smsFx('jami_qarz', L.debt)});
+          DB.settings.rate = 0; const smsNoRate = smsText(DEFAULT_SMS.sale, {ism:'Ali', ...smsFx('summa', s.total), ...smsFx('tolandi', s.paid), ...smsFx('jami_qarz', L.debt)}); DB.settings.rate = 12850;
+          return {total: s.total, saleRate: s.rate, som: fsom(s.total), paid: s.paid, debt: L.debt, debtSom: fsom(L.debt), pays, sms, smsNoRate, u: toUsd(1000000)};
+        }''')
+        # 69 × 4,90 = 338,10 $ = 4 344 585 so‘m ; 3 000 000 so‘m = 233,46 $ ; 1 000 000 = 77,82 $ ; qarz 338,10-233,46-77,82 = 26,82 $
+        check('338,10 $ ≈ 4 344 585 so‘m', r['total'] == 338.1 and r['som'] == '4\u00a0344\u00a0585\u00a0so‘m', (r['total'], r['som']))
+        check('sotuvda kurs saqlandi', r['saleRate'] == 12850, r['saleRate'])
+        check('3 000 000 so‘m = 233,46 $', r['paid'] == 233.46, r['paid'])
+        check('1 000 000 so‘m = 77,82 $', r['u'] == 77.82, r['u'])
+        check('qarz qoldig‘i 26,82 $', r['debt'] == 26.82, r['debt'])
+        check('to‘lovda so‘m va kurs yozildi', r['pays'][0][1:] == ['som', 3000000, 12850], r['pays'])
+        check('SMS ikkala valyutada', '338,10 $ (4 344 585 so\'m)' in r['sms'] and '26,82 $ (344 637 so\'m)' in r['sms'], r['sms'])
+        check('kurs yo‘q bo‘lsa SMS’da so‘m qavsi chiqmaydi', "so'm" not in r['smsNoRate'], r['smsNoRate'])
         print('== Sahifalar (namuna ma’lumot bilan)')
         pg.evaluate('async () => { DB = freshDB(); await save(); }')
         pg.evaluate('App.loadDemo()'); pg.wait_for_timeout(900)
@@ -160,6 +182,29 @@ try:
         sms_href = pg.get_attribute('.sheet.show #smsgo', 'href') if pg.query_selector('.sheet.show #smsgo') else ''
         check('SMS havolasi sms: bilan', sms_href.startswith('sms:+998'), sms_href[:60])
 
+        print('== Kurs va so‘mda to‘lov (UI)')
+        pg.evaluate("location.hash='#/'"); pg.wait_for_timeout(300)
+        pg.click('.rate-chip'); pg.wait_for_timeout(350)
+        pg.fill('.sheet.show #rt', '12900'); pg.click('.sheet.show [data-ok]'); pg.wait_for_timeout(500)
+        check('kurs saqlandi 12 900', pg.evaluate('DB.settings.rate') == 12900, pg.evaluate('DB.settings.rate'))
+        pg.screenshot(path=f'{SHOTS}/k_home_rate.png')
+        pg.evaluate("location.hash='#/sale'"); pg.wait_for_timeout(300)
+        pg.click('text=Mijoz tanlang'); pg.wait_for_timeout(350)
+        pg.click('.sheet.show #clist .row >> nth=0'); pg.wait_for_timeout(350)
+        pg.click('text=Mahsulot qo‘shish'); pg.wait_for_timeout(350)
+        pg.click('.sheet.show #plist .row:has-text("S-8")'); pg.wait_for_timeout(450)
+        pg.fill('.sheet.show [data-k="count"]', '10'); pg.fill('.sheet.show [data-k="len"]', '4'); pg.wait_for_timeout(150)
+        pg.click('.sheet.show [data-ok]'); pg.wait_for_timeout(400)
+        pg.click('.cur-t[data-for="paidInp"]'); pg.wait_for_timeout(200)
+        auto = pg.input_value('#paidInp')
+        check('to‘liq summa so‘mda avtomatik: 46×4,90=225,40$ → 2 907 660', auto.replace(' ', '') == '2907660', auto)
+        pg.fill('#paidInp', '2 000 000'); pg.wait_for_timeout(200)
+        pg.screenshot(path=f'{SHOTS}/k_sale_som.png', full_page=True)
+        before = pg.evaluate('DB.sales.length')
+        pg.click('text=Sotuvni saqlash'); pg.wait_for_timeout(900)
+        r = pg.evaluate('(() => { const s = DB.sales[DB.sales.length-1]; const p = DB.payments.find(x => x.saleId === s.id); return {n: DB.sales.length, total: s.total, paid: s.paid, rate: s.rate, p: p && [p.amount, p.cur, p.som, p.rate]}; })()')
+        check('so‘mda to‘langan sotuv: 2 000 000 / 12 900 = 155,04 $', r['n'] == before + 1 and r['paid'] == 155.04 and r['p'] == [155.04, 'som', 2000000, 12900], r)
+        pg.screenshot(path=f'{SHOTS}/k_receipt.png', full_page=True)
         print('== Saqlanish (qayta ochish)')
         cnt = pg.evaluate('DB.sales.length')
         pg.reload(); pg.wait_for_timeout(900)

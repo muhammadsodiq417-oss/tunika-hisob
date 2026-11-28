@@ -8,6 +8,7 @@ Tunika va profil savdosi uchun hisob-kitob ilovasi: mahsulot zavoddan olinadi, u
 - **Mijozlar bazasi va nasiya**: har bir mijozning qarzi, eski qarzi, akt sverka (qoldiq bilan), muddati o‘tgan nasiyalar.
 - **Zavoddan kirim va zavodga qarzlarim**: kirim, to‘lov, akt sverka. Tannarx o‘rtacha narx usulida hisoblanadi (sozlamalarda “oxirgi kirim narxi”ni tanlash ham mumkin).
 - **Foyda**: bugungi foyda, oylik yalpi va sof foyda (xarajatlar ayirilgan), mahsulot va mijozlar kesimida.
+- **Dollar kursi**: kursni o‘zingiz kiritasiz. Hamma summa dollarda va so‘mda ko‘rinadi; to‘lov va xarajatni so‘mda kiritsangiz, kurs bo‘yicha dollarga o‘tkaziladi. Har bir sotuv va to‘lov o‘sha kundagi kurs bilan saqlanadi.
 - **SMS**: chek, qarz eslatmasi va to‘lov haqidagi xabarlar telefoningizning SMS ilovasida tayyor matn bilan ochiladi va **sizning raqamingizdan** yuboriladi.
 - **Internetsiz ishlaydi**: ma’lumot telefonda saqlanadi, sayt telefonga ilova kabi o‘rnatiladi.
 - **Server (Firebase)**: login va parol bilan kirsangiz, hamma ma’lumot serverga ham yoziladi. Telefon yo‘qolsa, yangi telefonda o‘sha login bilan kirasiz va hammasi qaytadi.

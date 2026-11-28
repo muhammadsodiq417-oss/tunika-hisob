@@ -51,7 +51,9 @@ route('/', function viewHome(){
     <div class="hero">
       <div class="hero-label">Bugungi foyda, ${fdLong(t)}</div>
       <div class="hero-num ${R.profit < 0 ? 'c-loss' : ''}" id="heroNum" data-v="${R.profit}">${fm(R.profit)}<small>$</small></div>
+      ${RATE() > 0 ? `<div class="hero-som">≈ ${fsom(R.profit)}</div>` : ''}
       <div class="hero-meta"><span>Savdo <b class="num">${fm(R.revenue)}</b></span><span><b>${R.count}</b> ta sotuv</span><span>Tushum <b class="num">${fm(R.received)}</b></span></div>
+      <button class="rate-chip ${RATE() > 0 ? '' : 'need'}" onclick="App.rateSheet()">${RATE() > 0 ? `Kurs: 1 $ = ${group(String(RATE()), '\u00A0')} so‘m` : 'Dollar kursini kiriting'}${ic('edit')}</button>
     </div>`;
 
   let body = '';
@@ -69,8 +71,8 @@ route('/', function viewHome(){
       <button class="btn btn-block" onclick="App.loadDemo()">Namuna ma’lumot bilan ko‘rib chiqish</button></div>`;
 
   body += `<div class="panel split mt">
-      <a href="#/debts"><div class="lbl">Mijozlar qarzi</div><div class="big c-recv">${fm(recv)}</div><div class="cap">menga qaytadi</div></a>
-      <a href="#/suppliers"><div class="lbl">Zavodga qarzim</div><div class="big c-pay">${fm(pay)}</div><div class="cap">men to‘layman</div></a>
+      <a href="#/debts"><div class="lbl">Mijozlar qarzi</div><div class="big c-recv">${fm(recv)}</div><div class="cap">${RATE() > 0 ? '≈ ' + fsom(recv) : 'menga qaytadi'}</div></a>
+      <a href="#/suppliers"><div class="lbl">Zavodga qarzim</div><div class="big c-pay">${fm(pay)}</div><div class="cap">${RATE() > 0 ? '≈ ' + fsom(pay) : 'men to‘layman'}</div></a>
     </div>
     <div class="panel stats mt">
       <div><div class="lbl">Oy savdosi</div><div class="val">${shortNum(M.revenue)}</div></div>
@@ -154,10 +156,11 @@ route('/sale/:id', function viewSale(id){
       <div class="totals" style="border-top:1px dashed var(--line);padding-top:8px">
         ${s.discount ? `<div class="t"><span>Jami</span><span>${fm(s.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-s.discount)}</span></div>` : ''}
         <div class="t grand"><span>To‘lanadi</span><span>${fms(s.total)}</span></div>
+        ${(s.rate || RATE()) > 0 ? `<div class="t"><span>So‘mda (kurs ${group(String(s.rate || RATE()), ' ')})</span><span style="font-weight:700">${fsom(s.total, s.rate || RATE())}</span></div>` : ''}
         <div class="t"><span>To‘landi (${METHODS[s.method] || 'Naqd'})</span><span>${fm(s.paid)}</span></div>
         ${rem > 0 ? `<div class="t"><span>Shu chekdan qarz</span><span class="c-recv" style="font-weight:700">${fm(rem)}</span></div>` : ''}
         ${s.due && rem > 0 ? `<div class="t"><span>To‘lov muddati</span><span>${fd(s.due)}</span></div>` : ''}
-        ${L ? `<div class="t"><span>Mijozning umumiy qarzi</span><span style="font-weight:700">${fm(L.debt)}</span></div>` : ''}
+        ${L ? `<div class="t"><span>Mijozning umumiy qarzi</span><span style="font-weight:700">${fms(L.debt)}</span></div>${RATE() > 0 && L.debt ? `<div class="t"><span>So‘mda (bugungi kurs)</span><span>${fsom(L.debt)}</span></div>` : ''}` : ''}
       </div>
       ${s.note ? `<div class="small muted mt-s">Izoh: ${esc(s.note)}</div>` : ''}
     </div>
@@ -215,7 +218,7 @@ function clientEntries(L){
   const e = [];
   if (L.opening) e.push({date:'', ts:0, title:'Eski qarz', sub:'boshlang‘ich qoldiq', delta: L.opening});
   for (const s of L.sales) e.push({date:s.date, ts:s.ts, title:`Sotuv №${s.no}`, sub: saleSummary(s), delta:s.total, href:`#/sale/${s.id}`});
-  for (const p of L.pays) e.push({date:p.date, ts:p.ts + 1, title:'To‘lov', sub:(METHODS[p.method] || '') + (p.note ? ', ' + p.note : ''), delta:-p.amount, pid:p.id});
+  for (const p of L.pays) e.push({date:p.date, ts:p.ts + 1, title:'To‘lov', sub:[METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).join(', '), delta:-p.amount, pid:p.id});
   return e.sort(byTime);
 }
 route('/client/:id', function viewClient(id){
@@ -230,7 +233,7 @@ route('/client/:id', function viewClient(id){
     <div class="prof mt-s"><div class="avatar">${esc(initials(c.name))}</div><div style="min-width:0"><h1 class="page-title" style="white-space:normal">${esc(c.name)}</h1>
       <div class="page-sub">${esc(fPhone(c.phone) || 'telefon yo‘q')}${c.address ? ', ' + esc(c.address) : ''}</div></div></div>
     <div class="prof-debt"><div class="lbl">${L.debt > 0 ? 'Qarzi' : L.debt < 0 ? 'Avans (oldindan to‘lagan)' : 'Qarzi yo‘q'}</div>
-      <div class="big" style="color:${L.debt > 0 ? 'var(--yellow)' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`;
+      <div class="big" style="color:${L.debt > 0 ? 'var(--yellow)' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(Math.abs(L.debt))}, kurs ${group(String(RATE()), ' ')}</div>` : ''}</div>`;
   const body = `${late.length ? `<div class="warn">${ic('alert')} Muddati o‘tgan: ${late.map(s => `№${s.no} (${fd(s.due)})`).join(', ')}</div>` : ''}
     <div class="actions">
       <button class="act" onclick="App.paySheet('${id}')">${ic('coin')}To‘lov olish</button>
@@ -246,7 +249,7 @@ route('/client/:id', function viewClient(id){
     <div class="sec"><h2>Akt sverka</h2><button class="link" onclick="App.shareClientAkt('${id}')">Ulashish</button></div>
     <div class="panel">${e.length ? ledgerRows(e) : emptyBox('Harakat yo‘q', 'Sotuv yoki to‘lov kiritilganda shu yerda ko‘rinadi.')}</div>
     ${L.pays.length ? `<div class="sec"><h2>To‘lovlar</h2></div><div class="panel">${L.pays.slice().reverse().map(p => `
-      <div class="row"><div class="row-main"><div class="row-title num">${fm(p.amount)}</div><div class="row-sub">${fd(p.date)}, ${METHODS[p.method] || ''}${p.note ? ', ' + esc(p.note) : ''}</div></div>
+      <div class="row"><div class="row-main"><div class="row-title num">${fms(p.amount)}</div><div class="row-sub">${[fd(p.date), METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).map(esc).join(', ')}</div></div>
       ${p.saleId ? '' : `<button class="icon-btn" onclick="App.delPayment('${p.id}')" aria-label="To‘lovni o‘chirish">${ic('trash')}</button>`}</div>`).join('')}</div>` : ''}
     ${c.note ? `<div class="note mt">${esc(c.note)}</div>` : ''}
     ${!L.sales.length && !L.pays.length ? `<button class="btn btn-danger btn-block mt" onclick="App.delClient('${id}')">${ic('trash')}Mijozni o‘chirish</button>` : ''}`;
@@ -260,12 +263,12 @@ route('/debts', function viewDebts(){
   const od = new Map(overdueList().map(o => [o.c.id, o]));
   const recv = sum(list, c => debts[c.id]);
   const top = topBar('Nasiyalar', {back:'#/more', sub:`${list.length} ta qarzdor`,
-    extra:`<div class="prof-debt"><div class="lbl">Menga qaytishi kerak</div><div class="big" style="color:var(--yellow)">${fm(recv)}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`});
+    extra:`<div class="prof-debt"><div class="lbl">Menga qaytishi kerak</div><div class="big" style="color:var(--yellow)">${fm(recv)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(recv)}</div>` : ''}</div>`});
   const body = `<div class="panel">${list.length ? list.map(c => { const o = od.get(c.id); return `
     <div class="row"><a href="#/client/${c.id}" style="display:flex;gap:12px;align-items:center;flex:1;min-width:0;text-decoration:none;color:inherit">
       <div class="avatar">${esc(initials(c.name))}</div>
       <div class="row-main"><div class="row-title">${esc(c.name)}</div><div class="row-sub">${o ? `<span class="badge b-late">${o.days} kun kechikdi</span>` : esc(fPhone(c.phone) || 'telefon yo‘q')}</div></div>
-      <div class="row-end"><div class="row-amt c-recv">${fm(debts[c.id])}</div></div></a>
+      <div class="row-end"><div class="row-amt c-recv">${fm(debts[c.id])}</div>${RATE() > 0 ? `<div class="row-amt-sub">${fsom(debts[c.id])}</div>` : ''}</div></a>
       <button class="icon-btn" style="color:var(--blue)" onclick="App.smsDebt('${c.id}')" ${c.phone ? '' : 'disabled'} aria-label="SMS eslatma">${ic('sms')}</button></div>`; }).join('')
     : emptyBox('Nasiya yo‘q', 'Hamma mijozlar hisob-kitobni yopgan.')}</div>`;
   return {top, body};
@@ -278,7 +281,7 @@ route('/suppliers', function viewSuppliers(){
   const list = DB.suppliers.slice().sort((a, b) => (debts[b.id] || 0) - (debts[a.id] || 0));
   const top = topBar('Zavodlar', {back:'', sub:'Zavoddan olingan mahsulot va qarzlarim',
     right:`<button class="icon-btn" onclick="App.supplierSheet()" aria-label="Zavod qo‘shish">${ic('plus')}</button>`,
-    extra:`<div class="prof-debt"><div class="lbl">Zavodlarga qarzim</div><div class="big" style="color:#FFB3BC">${fm(pay)}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`});
+    extra:`<div class="prof-debt"><div class="lbl">Zavodlarga qarzim</div><div class="big" style="color:#FFB3BC">${fm(pay)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(pay)}</div>` : ''}</div>`});
   const body = `<div class="btn-row"><a class="btn btn-primary" href="#/purchase">${ic('truck')}Zavoddan kirim</a><button class="btn" onclick="App.supPaySheet()">${ic('coin')}Zavodga to‘lash</button></div>
     <div class="panel mt">${list.length ? list.map(s => { const d = debts[s.id] || 0; return `
       <a class="row" href="#/supplier/${s.id}"><div class="avatar" style="background:var(--graphite);color:#fff">${ic('factory')}</div>
@@ -295,14 +298,14 @@ route('/supplier/:id', function viewSupplier(id){
   const e = [];
   if (L.opening) e.push({date:'', ts:0, title:'Eski qarz', sub:'boshlang‘ich qoldiq', delta:L.opening});
   for (const p of L.purs) e.push({date:p.date, ts:p.ts, title:`Kirim №${p.no}`, sub: p.items.length ? p.items[0].name + (p.items.length > 1 ? ` va yana ${p.items.length - 1}` : '') : '', delta:p.total, href:`#/purchase-view/${p.id}`});
-  for (const p of L.pays) e.push({date:p.date, ts:p.ts + 1, title:'To‘lov', sub:(METHODS[p.method] || '') + (p.note ? ', ' + p.note : ''), delta:-p.amount});
+  for (const p of L.pays) e.push({date:p.date, ts:p.ts + 1, title:'To‘lov', sub:[METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).join(', '), delta:-p.amount});
   e.sort(byTime);
   const top = `<div class="top-row"><a class="icon-btn" href="#/suppliers" aria-label="Orqaga">${ic('back')}</a><div style="flex:1"></div>
       <button class="icon-btn" onclick="App.supplierSheet('${id}')" aria-label="Tahrirlash">${ic('edit')}</button></div>
     <div class="prof mt-s"><div class="avatar">${ic('factory')}</div><div style="min-width:0"><h1 class="page-title" style="white-space:normal">${esc(s.name)}</h1>
       <div class="page-sub">${esc(fPhone(s.phone) || 'telefon yo‘q')}</div></div></div>
     <div class="prof-debt"><div class="lbl">${L.debt >= 0 ? 'Mening qarzim' : 'Oldindan to‘laganim'}</div>
-      <div class="big" style="color:${L.debt > 0 ? '#FFB3BC' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`;
+      <div class="big" style="color:${L.debt > 0 ? '#FFB3BC' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(Math.abs(L.debt))}, kurs ${group(String(RATE()), ' ')}</div>` : ''}</div>`;
   const body = `<div class="actions">
       <a class="act" href="#/purchase/${id}">${ic('truck')}Kirim</a>
       <button class="act" onclick="App.supPaySheet('${id}')">${ic('coin')}To‘lash</button>
@@ -317,7 +320,7 @@ route('/supplier/:id', function viewSupplier(id){
     <div class="sec"><h2>Akt sverka</h2></div>
     <div class="panel">${e.length ? ledgerRows(e) : emptyBox('Harakat yo‘q', 'Zavoddan kirim yoki to‘lov kiritilganda ko‘rinadi.')}</div>
     ${L.pays.length ? `<div class="sec"><h2>To‘lovlar</h2></div><div class="panel">${L.pays.slice().reverse().map(p => `
-      <div class="row"><div class="row-main"><div class="row-title num">${fm(p.amount)}</div><div class="row-sub">${fd(p.date)}, ${METHODS[p.method] || ''}${p.note ? ', ' + esc(p.note) : ''}</div></div>
+      <div class="row"><div class="row-main"><div class="row-title num">${fms(p.amount)}</div><div class="row-sub">${[fd(p.date), METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).map(esc).join(', ')}</div></div>
       ${p.purchaseId ? '' : `<button class="icon-btn" onclick="App.delSupPayment('${p.id}')" aria-label="To‘lovni o‘chirish">${ic('trash')}</button>`}</div>`).join('')}</div>` : ''}
     ${!L.purs.length && !L.pays.length ? `<button class="btn btn-danger btn-block mt" onclick="App.delSupplier('${id}')">${ic('trash')}Zavodni o‘chirish</button>` : ''}`;
   return {top, body};
@@ -377,7 +380,7 @@ route('/product/:id', function viewProduct(id){
     extra:`<div class="prof-debt"><div class="lbl">Qoldiq</div><div class="big" style="color:${p.stock <= 0 ? '#FFB3BC' : '#fff'}">${fq(p.stock)}<small style="font-size:20px;color:#C5CCD2"> ${us(p.unit)}</small></div>${p.packSize > 0 ? `<div class="page-sub">${esc(stockText(p))}</div>` : ''}</div>`});
   const body = `<div class="panel kpi">
       <div><div class="lbl">Tannarx (1 ${us(p.unit)})</div><div class="val">${fu(p.cost)}</div></div>
-      <div><div class="lbl">Sotuv narxi</div><div class="val">${fu(p.price)}</div></div>
+      <div><div class="lbl">Sotuv narxi</div><div class="val">${fu(p.price)}</div>${RATE() > 0 ? `<div class="som">≈ ${fsom(p.price)}</div>` : ''}</div>
       <div><div class="lbl">1 ${us(p.unit)} dan foyda</div><div class="val ${profitCls(p.price - p.cost)}">${fu(p.price - p.cost)}</div></div>
       <div><div class="lbl">Ustama</div><div class="val">${fq(markup(p.cost, p.price), 1)}%</div></div>
       ${p.packSize > 0 ? `<div><div class="lbl">Pochkada</div><div class="val">${fq(p.packSize)} ${us(p.unit)}</div></div><div><div class="lbl">1 pochka narxi</div><div class="val">${shortNum(p.packSize * p.price)}</div></div>` : ''}
@@ -452,7 +455,7 @@ route('/reports', function viewReports(){
   const body = `<div class="pill-row">${[['today','Bugun'],['week','7 kun'],['month','Shu oy'],['pmonth','O‘tgan oy'],['year','Shu yil'],['all','Hammasi'],['custom','Sana tanlash']].map(([k, n]) => `<button class="pill" aria-pressed="${repFilter.p === k}" onclick="repFilter.p='${k}';render()">${n}</button>`).join('')}</div>
     ${repFilter.p === 'custom' ? `<div class="grid2"><label class="field"><span>Dan</span><input class="inp" type="date" value="${a}" onchange="repFilter.a=this.value;render()"></label><label class="field"><span>Gacha</span><input class="inp" type="date" value="${b}" onchange="repFilter.b=this.value;render()"></label></div>` : ''}
     <div class="panel kpi">
-      <div class="wide"><div class="lbl">Sof foyda (foyda − xarajat)</div><div class="val ${R.net < 0 ? 'c-loss' : ''}">${fm(R.net)}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>
+      <div class="wide"><div class="lbl">Sof foyda (foyda − xarajat)</div><div class="val ${R.net < 0 ? 'c-loss' : ''}">${fm(R.net)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="hero-som">≈ ${fsom(R.net)} (bugungi kurs)</div>` : ''}</div>
       <div><div class="lbl">Savdo</div><div class="val">${shortNum(R.revenue)}</div></div>
       <div><div class="lbl">Tannarx</div><div class="val">${shortNum(R.cost)}</div></div>
       <div><div class="lbl">Yalpi foyda</div><div class="val ${profitCls(R.profit)}">${shortNum(R.profit)}</div></div>
@@ -483,8 +486,8 @@ route('/reports', function viewReports(){
       ${Object.entries(expByCat).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="r">${fm(v)}</td></tr>`).join('')}</table></div>` : ''}
     <div class="sec"><h2>Hozirgi holat</h2></div>
     <div class="panel tbl-wrap"><table class="tbl">
-      <tr><td>Mijozlar qarzi (menga)</td><td class="r c-recv"><b>${fm(debts)}</b></td></tr>
-      <tr><td>Zavodlarga qarzim</td><td class="r c-pay"><b>${fm(pay)}</b></td></tr>
+      <tr><td>Mijozlar qarzi (menga)</td><td class="r c-recv"><b>${fm(debts)}</b>${RATE() > 0 ? `<div class="som">${fsom(debts)}</div>` : ''}</td></tr>
+      <tr><td>Zavodlarga qarzim</td><td class="r c-pay"><b>${fm(pay)}</b>${RATE() > 0 ? `<div class="som">${fsom(pay)}</div>` : ''}</td></tr>
       <tr><td>Ombor qoldig‘i, tannarxda</td><td class="r">${fm(sv.atCost)}</td></tr>
       <tr><td>Ombor qoldig‘i, sotuv narxida</td><td class="r">${fm(sv.atPrice)}</td></tr>
       <tr><td>Ombordagi kutilayotgan foyda</td><td class="r c-profit">${fm(sv.atPrice - sv.atCost)}</td></tr>
@@ -500,7 +503,7 @@ route('/expenses', function viewExpenses(){
   const top = topBar('Xarajatlar', {back:'#/more', sub:`Jami ${fms(sum(list, e => e.amount))}`,
     right:`<button class="icon-btn" onclick="App.expenseSheet()" aria-label="Xarajat qo‘shish">${ic('plus')}</button>`});
   const body = `<div class="pill-row">${PERIODS.map(([k, n]) => `<button class="pill" aria-pressed="${expFilter.p === k}" onclick="expFilter.p='${k}';render()">${n}</button>`).join('')}</div>
-    <div class="panel">${list.length ? list.map(e => `<div class="row"><div class="avatar">${ic('cash')}</div><div class="row-main"><div class="row-title">${esc(e.cat)}</div><div class="row-sub">${fd(e.date)}${e.note ? ', ' + esc(e.note) : ''}</div></div>
+    <div class="panel">${list.length ? list.map(e => `<div class="row"><div class="avatar">${ic('cash')}</div><div class="row-main"><div class="row-title">${esc(e.cat)}</div><div class="row-sub">${fd(e.date)}${e.note ? ', ' + esc(e.note) : ''}${e.cur === 'som' ? ', ' + esc(fxNote(e)) : ''}</div></div>
       <div class="row-amt c-pay">${fm(e.amount)}</div><button class="icon-btn" onclick="App.delExpense('${e.id}')" aria-label="O‘chirish">${ic('trash')}</button></div>`).join('')
       : emptyBox('Xarajat yo‘q', 'Transport, yuk tushirish kabi xarajatlarni kiritsangiz, sof foyda aniq chiqadi.', `<br><button class="btn btn-primary" onclick="App.expenseSheet()">Xarajat qo‘shish</button>`)}</div>`;
   return {top, body};

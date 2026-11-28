@@ -95,12 +95,12 @@ function fmtInput(v, dec){
 function bindInputs(root){
   $$('input[data-money],input[data-dec]', root).forEach(inp => {
     if (inp._b) return; inp._b = true;
-    const dec = inp.hasAttribute('data-money') ? 2 : (Number(inp.getAttribute('data-dec')) || 3);
-    if (inp.value) inp.value = fmtInput(inp.value, dec);
+    const dec = () => inp.dataset.cur === 'som' ? 0 : inp.hasAttribute('data-money') ? 2 : (Number(inp.getAttribute('data-dec')) || 3);
+    if (inp.value) inp.value = fmtInput(inp.value, dec());
     inp.addEventListener('input', () => {
       const before = inp.value, pos = inp.selectionStart;
       const digitsBefore = before.slice(0, pos).replace(/[^0-9,]/g, '').length;
-      inp.value = fmtInput(before, dec);
+      inp.value = fmtInput(before, dec());
       let k = 0, np = 0;
       while (np < inp.value.length && k < digitsBefore){ if (/[0-9,]/.test(inp.value[np])) k++; np++; }
       try { inp.setSelectionRange(np, np); } catch(e){}
@@ -109,6 +109,50 @@ function bindInputs(root){
   });
 }
 const val = (sel, root=document) => { const e = $(sel, root); return e ? e.value : ''; };
+
+/* ---------- Valyutali summa maydoni ($ yoki so‘m) ---------- */
+/** id — input id; usd — boshlang‘ich qiymat ($); cur — 'usd' | 'som' */
+function curField(id, label, usd, cur='usd', extra=''){
+  if (!(RATE() > 0)) cur = 'usd';
+  const v = usd ? (cur === 'som' ? String(toSom(usd)) : String(rnd(usd)).replace('.', ',')) : '';
+  return `<label class="field"><span>${label}</span><div class="inp-wrap cur-wrap">
+      <input class="inp num" id="${id}" data-money data-cur="${cur}" inputmode="decimal" value="${esc(v)}" placeholder="0" ${extra}>
+      <button type="button" class="cur-t" data-for="${id}" aria-label="Valyutani almashtirish">${cur === 'som' ? 'so‘m' : '$'}</button></div>
+    <small class="cur-hint" data-hint="${id}"></small></label>`;
+}
+/** Maydon qiymatini $ ga o‘girib qaytaradi: {usd, fx} */
+function readCur(root, id){
+  const inp = $('#' + id, root); if (!inp) return {usd:0, fx:null};
+  const n = parseNum(inp.value);
+  if (inp.dataset.cur === 'som') return {usd: toUsd(n), fx: {cur:'som', som: rnd(n, 0), rate: RATE()}};
+  return {usd: rnd(n), fx: null};
+}
+function setCur(root, id, usd){
+  const inp = $('#' + id, root); if (!inp) return;
+  inp.value = !usd ? '' : inp.dataset.cur === 'som' ? fmtInput(String(toSom(usd)), 0) : fmtInput(String(rnd(usd)), 2);
+  curHint(root, id);
+}
+function curHint(root, id){
+  const inp = $('#' + id, root), h = $(`[data-hint="${id}"]`, root); if (!inp || !h) return;
+  const n = parseNum(inp.value);
+  if (!(RATE() > 0)){ h.innerHTML = ''; return; }
+  h.textContent = !n ? `Kurs: 1 $ = ${group(String(RATE()), ' ')} so‘m` : inp.dataset.cur === 'som' ? `= ${fms(toUsd(n))} (kurs ${group(String(RATE()), ' ')})` : `≈ ${fsom(n)}`;
+}
+/** Valyuta tugmalari va izohlarni ulash; onChange — qiymat o‘zgarganda */
+function bindCur(root, onChange){
+  $$('.cur-t', root).forEach(b => {
+    const id = b.dataset.for, inp = $('#' + id, root);
+    b.onclick = () => {
+      if (!(RATE() > 0)) return toast('Avval dollar kursini kiriting (Sozlamalar yoki bosh sahifa)', true);
+      const {usd} = readCur(root, id);
+      inp.dataset.cur = inp.dataset.cur === 'som' ? 'usd' : 'som';
+      b.textContent = inp.dataset.cur === 'som' ? 'so‘m' : '$';
+      setCur(root, id, usd); if (onChange) onChange(id);
+    };
+    inp.addEventListener('input', () => { curHint(root, id); if (onChange) onChange(id); });
+    curHint(root, id);
+  });
+}
 const nval = (sel, root=document) => parseNum(val(sel, root));
 const inMoney = n => n ? fmtInput(String(rnd(n, 4)).replace('.', ','), 4) : '';
 

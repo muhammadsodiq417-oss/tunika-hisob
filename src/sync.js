@@ -43,7 +43,7 @@ const Sync = {
     if (!this.enabled()) return;
     if (!this.meta.uid) this.track(true);   // hali login yo‘q: navbatni tayyorlab qo‘yamiz
     if (this.meta.uid) this.connect().catch(() => {});
-    window.addEventListener('online', () => { this.connect().catch(() => {}); this.schedule(300); this.paint(); });
+    window.addEventListener('online', () => { if (this.meta.uid) this.connect().catch(() => {}); this.schedule(300); this.paint(); });
     window.addEventListener('offline', () => this.paint());
     setInterval(() => { if (this.pendingCount()) this.schedule(0); }, 60e3);
   },

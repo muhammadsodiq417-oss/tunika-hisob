@@ -38,9 +38,9 @@ const METHODS = {naqd:'Naqd', karta:'Karta', otkazma:'O‘tkazma'};
 const EXP_CATS = ['Transport','Yuk tushirish','Ijara','Kommunal','Telefon/internet','Soliq','Boshqa'];
 
 const DEFAULT_SMS = {
-  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} $. To'landi: {tolandi} $. Umumiy qarzingiz: {jami_qarz} $. Rahmat! Tel: {tel}",
-  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} $. Iltimos, to'lovni amalga oshiring. Tel: {tel}",
-  pay:  "{dokon}: Hurmatli {ism}, {summa} $ to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} $. Rahmat!",
+  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} $ ({summa_som} so'm). To'landi: {tolandi} $. Umumiy qarzingiz: {jami_qarz} $ ({jami_qarz_som} so'm). Rahmat! Tel: {tel}",
+  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} $ ({jami_qarz_som} so'm, kurs {kurs}). Iltimos, to'lovni amalga oshiring. Tel: {tel}",
+  pay:  "{dokon}: Hurmatli {ism}, {summa} $ ({summa_som} so'm) to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} $. Rahmat!",
 };
 
 function freshDB(){
@@ -49,6 +49,7 @@ function freshDB(){
     settings:{
       shop:'', phone:'', sms:{...DEFAULT_SMS}, pinHash:'', oversell:false, costMethod:'avg',
       saleNo:0, purNo:0, lastBackup:0, created:Date.now(),
+      rate:0, rateTs:0, rateHist:[],   // dollar kursi: 1 $ = rate so‘m (qo‘lda kiritiladi)
     },
     products:[], clients:[], suppliers:[],
     sales:[], payments:[], purchases:[], supPayments:[], expenses:[], adjustments:[],
@@ -107,6 +108,21 @@ function fq(n, d=3){
   return (neg ? '−' : '') + group(i, ' ') + (f ? ',' + f : '');
 }
 const us = u => (UNITS[u] || UNITS.dona).s;
+
+/* ---------- Dollar kursi (so‘m) ---------- */
+const RATE = () => Number(DB.settings.rate) || 0;
+/** $ -> so‘m (butun so‘mgacha) */
+const toSom = (usd, rate = RATE()) => rnd(usd * rate, 0);
+/** so‘m -> $ (sentgacha) */
+const toUsd = (som, rate = RATE()) => rate > 0 ? rnd(som / rate, 2) : 0;
+function fsom(usd, rate = RATE()){
+  if (!(rate > 0)) return '';
+  const v = toSom(usd, rate);
+  return (v < 0 ? '\u2212' : '') + group(String(Math.abs(v)), '\u00A0') + '\u00A0so‘m';
+}
+/** to‘lov valyutasi haqida yozuv: {cur:'som', som, rate} */
+function fxOf(fx){ return fx && fx.cur === 'som' && fx.rate > 0 ? {cur:'som', som: rnd(fx.som, 0), rate: fx.rate} : {}; }
+const fxNote = p => p && p.cur === 'som' ? `${group(String(p.som), '\u00A0')}\u00A0so‘m, kurs ${group(String(p.rate), '\u00A0')}` : '';
 
 function pad2(n){ return String(n).padStart(2, '0'); }
 function today(){ const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
@@ -335,12 +351,12 @@ function createSale(d){
   const sale = {
     id: uid(), no: DB.settings.saleNo, date: d.date || today(), ts: Date.now(),
     clientId: d.clientId || null, items, gross, discount, total, costTotal,
-    profit: rnd(total - costTotal), paid, method: d.method || 'naqd', due: d.due || '', note: d.note || '',
+    profit: rnd(total - costTotal), paid, method: d.method || 'naqd', due: d.due || '', note: d.note || '', rate: DB.settings.rate || 0,
   };
   DB.sales.push(sale);
   for (const it of items){ const p = P(it.pid); if (p) p.stock = rnd(p.stock - it.qty, 3); }
   if (paid > 0){
-    DB.payments.push({id: uid(), date: sale.date, ts: sale.ts, clientId: sale.clientId, amount: paid, method: sale.method, saleId: sale.id, note: 'Sotuv №' + sale.no});
+    DB.payments.push({id: uid(), date: sale.date, ts: sale.ts, clientId: sale.clientId, amount: paid, method: sale.method, saleId: sale.id, note: 'Sotuv №' + sale.no, ...fxOf(d.payFx)});
   }
   return sale;
 }
@@ -350,8 +366,8 @@ function deleteSale(id){
   DB.payments = DB.payments.filter(p => p.saleId !== id);
   DB.sales = DB.sales.filter(x => x.id !== id);
 }
-function addPayment(cid, amount, method, date, note){
-  const p = {id: uid(), date: date || today(), ts: Date.now(), clientId: cid, amount: rnd(amount), method: method || 'naqd', note: note || ''};
+function addPayment(cid, amount, method, date, note, fx){
+  const p = {id: uid(), date: date || today(), ts: Date.now(), clientId: cid, amount: rnd(amount), method: method || 'naqd', note: note || '', ...fxOf(fx)};
   DB.payments.push(p); return p;
 }
 
@@ -363,7 +379,7 @@ function createPurchase(d){
   }));
   const total = rnd(sum(items, i => i.sum));
   DB.settings.purNo = (DB.settings.purNo || 0) + 1;
-  const pur = {id: uid(), no: DB.settings.purNo, date: d.date || today(), ts: Date.now(), supplierId: d.supplierId, items, total, paid: rnd(d.paid || 0), note: d.note || ''};
+  const pur = {id: uid(), no: DB.settings.purNo, date: d.date || today(), ts: Date.now(), supplierId: d.supplierId, items, total, paid: rnd(d.paid || 0), note: d.note || '', rate: DB.settings.rate || 0};
   for (const it of items){
     const p = P(it.pid); if (!p) continue;
     const before = Math.max(0, p.stock);
@@ -373,7 +389,7 @@ function createPurchase(d){
   }
   d.items.forEach(it => { const p = P(it.pid); if (p && it.newPrice > 0) p.price = rnd(it.newPrice, 4); });
   DB.purchases.push(pur);
-  if (pur.paid > 0) DB.supPayments.push({id: uid(), date: pur.date, ts: pur.ts, supplierId: pur.supplierId, amount: pur.paid, method: d.method || 'naqd', purchaseId: pur.id, note: 'Kirim №' + pur.no});
+  if (pur.paid > 0) DB.supPayments.push({id: uid(), date: pur.date, ts: pur.ts, supplierId: pur.supplierId, amount: pur.paid, method: d.method || 'naqd', purchaseId: pur.id, note: 'Kirim №' + pur.no, ...fxOf(d.payFx)});
   return pur;
 }
 function deletePurchase(id){
@@ -445,12 +461,16 @@ const lowStock = () => DB.products.filter(p => !p.archived && (p.stock <= 0 || (
 /* ---------- SMS ---------- */
 function smsText(tpl, vars){
   let t = String(tpl || '');
-  const v = Object.assign({dokon: DB.settings.shop || 'Tunika', tel: fPhone(DB.settings.phone) || ''}, vars);
+  if (!(RATE() > 0)) t = t.replace(/\s*\([^)]*so['‘]m[^)]*\)/g, '');   // kurs yo‘q bo‘lsa so‘m qavslari olib tashlanadi
+  const v = Object.assign({dokon: DB.settings.shop || 'Tunika', tel: fPhone(DB.settings.phone) || '', kurs: group(String(RATE()), ' ')}, vars);
   t = t.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? String(v[k]) : '');
   // SMS arzon bo‘lishi uchun (lotin, 160 belgi): maxsus belgilarni oddiyiga
+  t = t.replace(/\s*\(\s*so['‘]m\)/g, '');
   return t.replace(/[‘’ʻʼ`]/g, "'").replace(/[  ]/g, ' ').replace(/−/g, '-').replace(/ {2,}/g, ' ').replace(/Tel:\s*$/,'').trim();
 }
 const smsMoney = n => fm(n, ' ');
+const smsSom = n => RATE() > 0 ? group(String(Math.abs(toSom(n))), ' ') : '';
+const smsFx = (k, n) => ({[k]: smsMoney(n), [k + '_som']: smsSom(n)});
 function smsHref(phone, text){
   const p = normPhone(phone);
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

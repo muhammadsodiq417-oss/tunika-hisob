@@ -18,7 +18,7 @@ const segVal = (root, name) => { const b = $(`[data-seg="${name}"] [aria-pressed
 const methodSeg = cur => segHtml('method', Object.entries(METHODS), cur || 'naqd');
 
 /* ================= SOTUV ================= */
-const newSaleDraft = () => ({clientId:null, date:today(), items:[], discount:'', paid:'', paidTouched:false, method:'naqd', due:'', note:''});
+const newSaleDraft = () => ({clientId:null, date:today(), items:[], discount:'', paid:'', paidCur:'usd', paidTouched:false, method:'naqd', due:'', note:''});
 let SD = LSX.get('saleDraft') || newSaleDraft();
 const keepSD = () => LSX.set('saleDraft', SD);
 
@@ -27,8 +27,10 @@ function saleTotals(){
   const discount = Math.min(rnd(parseNum(SD.discount)), gross);
   const total = rnd(gross - discount);
   const cost = rnd(sum(SD.items, i => rnd(i.qty * i.cost)));
-  const paid = SD.paidTouched ? rnd(parseNum(SD.paid)) : total;
-  return {gross, discount, total, cost, profit: rnd(total - cost), paid, rest: rnd(total - paid)};
+  const som = SD.paidCur === 'som' && RATE() > 0;
+  const paid = !SD.paidTouched ? total : som ? toUsd(parseNum(SD.paid)) : rnd(parseNum(SD.paid));
+  const paidSom = !som ? 0 : SD.paidTouched ? rnd(parseNum(SD.paid), 0) : toSom(total);
+  return {gross, discount, total, cost, profit: rnd(total - cost), paid, rest: rnd(total - paid), payFx: som ? {cur:'som', som: paidSom, rate: RATE()} : null};
 }
 function linesHtml(kind){
   const D = kind === 'sale' ? SD : PD;
@@ -58,28 +60,37 @@ route('/sale', function viewSaleNew(){
     </div>
     <div class="sec"><h2>To‘lov</h2></div>
     <div class="panel pad">
-      <label class="field"><span>Hozir to‘landi</span><div class="inp-wrap"><input class="inp num" id="paidInp" data-money inputmode="decimal" oninput="SD.paid=this.value;SD.paidTouched=true;App.updSale()"><span class="suf">$</span></div></label>
+      ${curField('paidInp', 'Hozir to‘landi', 0, SD.paidCur)}
       <div class="quick"><button onclick="App.setPaid('full')">To‘liq</button><button onclick="App.setPaid('half')">Yarmi</button><button onclick="App.setPaid('zero')">Hammasi nasiyaga</button></div>
       ${methodSeg(SD.method)}
       <div id="nasiyaBox"></div>
       <label class="field"><span>Izoh</span><input class="inp" value="${esc(SD.note)}" oninput="SD.note=this.value;keepSD()" placeholder="Masalan: manzilga yetkazib berildi"></label>
     </div>
     <button class="btn btn-yellow btn-block mt" style="min-height:56px;font-size:17px" onclick="App.saveSale()">${ic('check')}Sotuvni saqlash</button>`;
-  return {top, body, after(){ bindSeg($('#view'), 'method', v => { SD.method = v; keepSD(); }); App.updSale(); }};
+  return {top, body, after(){
+    const v = $('#view');
+    bindSeg(v, 'method', m => { SD.method = m; keepSD(); });
+    const pi = $('#paidInp', v);
+    if (SD.paidTouched) pi.value = fmtInput(SD.paid, pi.dataset.cur === 'som' ? 0 : 2);
+    pi.addEventListener('input', () => { SD.paid = pi.value; SD.paidTouched = true; });
+    bindCur(v, () => { SD.paidCur = pi.dataset.cur; SD.paid = pi.value; App.updSale(); });
+    App.updSale();
+  }};
 }, 'sale');
 
 App.updSale = function(){
   const T = saleTotals(); keepSD();
   const pi = $('#paidInp');
-  if (pi && !SD.paidTouched) pi.value = T.total ? fmtInput(String(T.total), 2) : '';
+  if (pi && !SD.paidTouched){ setCur($('#view'), 'paidInp', T.total); }
   const st = $('#stot');
   if (st) st.innerHTML = `${T.discount ? `<div class="t"><span>Jami</span><span>${fm(T.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-T.discount)}</span></div>` : ''}
     <div class="t grand"><span>To‘lanadi</span><span>${fms(T.total)}</span></div>
+    ${RATE() > 0 ? `<div class="t"><span>So‘mda (kurs ${group(String(RATE()), ' ')})</span><span style="font-weight:700">${fsom(T.total)}</span></div>` : ''}
     <div class="t"><span>Tannarx</span><span>${fm(T.cost)}</span></div>
     <div class="t"><span>Foyda</span><span class="${profitCls(T.profit)}" style="font-weight:700">${fm(T.profit)}${T.cost > 0 ? ` (${fq(markup(T.cost, T.total), 1)}%)` : ''}</span></div>`;
   const nb = $('#nasiyaBox');
   if (nb){
-    if (T.rest > 0) nb.innerHTML = `<div class="note" style="background:var(--yellow-soft);color:var(--amber-ink)">Nasiyaga qoladi: <b>${fms(T.rest)}</b>${SD.clientId ? '' : '<br>Nasiya uchun mijoz tanlang.'}</div>
+    if (T.rest > 0) nb.innerHTML = `<div class="note" style="background:var(--yellow-soft);color:var(--amber-ink)">Nasiyaga qoladi: <b>${fms(T.rest)}</b>${RATE() > 0 ? ` (≈ ${fsom(T.rest)})` : ''}${SD.clientId ? '' : '<br>Nasiya uchun mijoz tanlang.'}</div>
       <label class="field"><span>To‘lov muddati</span><input class="inp" type="date" value="${SD.due}" onchange="SD.due=this.value;keepSD()"></label>
       <div class="quick">${[7, 15, 30].map(k => `<button onclick="SD.due=addDays(today(),${k});keepSD();App.updSale()">${k} kun</button>`).join('')}</div>`;
     else if (T.rest < 0) nb.innerHTML = `<div class="note">Ortiqcha ${fms(-T.rest)} ${SD.clientId ? 'mijoz avansiga yoziladi.' : '— qaytim bering yoki mijoz tanlang.'}</div>`;
@@ -88,10 +99,10 @@ App.updSale = function(){
 };
 App.setPaid = function(k){
   const T = saleTotals();
-  SD.paidTouched = true;
-  SD.paid = String(k === 'full' ? T.total : k === 'half' ? rnd(T.total / 2) : 0);
-  const pi = $('#paidInp'); if (pi) pi.value = fmtInput(SD.paid, 2);
-  if (k === 'full') SD.paidTouched = false;
+  SD.paidTouched = k !== 'full';
+  const usd = k === 'full' ? T.total : k === 'half' ? rnd(T.total / 2) : 0;
+  setCur($('#view'), 'paidInp', usd);
+  const pi = $('#paidInp'); if (pi){ SD.paid = pi.value || '0'; if (k === 'zero') pi.value = '0'; }
   App.updSale();
 };
 App.clearSale = async function(){
@@ -109,7 +120,7 @@ App.saveSale = async function(){
     for (const pid in need){ const p = P(pid); if (p && need[pid] > p.stock + 1e-9) return toast(`${p.name}: omborda ${fq(p.stock)} ${us(p.unit)} bor`, true); }
   }
   if (T.profit < 0 && !(await confirmBox('Zararga sotuv', `Bu sotuvdan ${fms(-T.profit)} zarar ko‘rasiz. Baribir saqlaysizmi?`, 'Saqlash', true))) return;
-  const sale = createSale({clientId:SD.clientId, date:SD.date, items:SD.items, discount:T.discount, paid:T.paid, method:SD.method, due:T.rest > 0 ? SD.due : '', note:SD.note});
+  const sale = createSale({clientId:SD.clientId, date:SD.date, items:SD.items, discount:T.discount, paid:T.paid, payFx:T.payFx, method:SD.method, due:T.rest > 0 ? SD.due : '', note:SD.note});
   SD = newSaleDraft(); keepSD();
   await commit(`Sotuv №${sale.no} saqlandi`);
   go('#/sale/' + sale.id);
@@ -137,7 +148,8 @@ App.pickClient = function(onPick){
 };
 
 /* ================= ZAVODDAN KIRIM ================= */
-const newPurDraft = sid => ({supplierId: sid || null, date: today(), items: [], paid: '', method: 'naqd', note: ''});
+const newPurDraft = sid => ({supplierId: sid || null, date: today(), items: [], paid: '', paidCur: 'usd', method: 'naqd', note: ''});
+const purPaid = () => PD.paidCur === 'som' && RATE() > 0 ? toUsd(parseNum(PD.paid)) : rnd(parseNum(PD.paid));
 let PD = LSX.get('purDraft') || newPurDraft();
 const keepPD = () => LSX.set('purDraft', PD);
 function purView(sid){
@@ -150,29 +162,35 @@ function purView(sid){
       <div class="row-main"><div class="row-title">${s ? esc(s.name) : 'Zavodni tanlang'}</div><div class="row-sub">${s ? 'Hozirgi qarzim: ' + fm(supplierLedger(s.id).debt) : 'Qaysi zavoddan olindi?'}</div></div>${ic('chev')}</button></div>
     <div class="sec"><h2>Olingan mahsulot</h2><label class="small muted">Sana <input type="date" value="${PD.date}" onchange="PD.date=this.value||today();keepPD()" style="border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:#fff"></label></div>
     <div class="panel" id="lines">${linesHtml('pur')}</div>
-    <div class="panel pad mt totals"><div class="t grand" style="margin:0;border:0;padding-top:0"><span>Jami</span><span id="ptot">${fms(total)}</span></div></div>
+    <div class="panel pad mt totals"><div class="t grand" style="margin:0;border:0;padding-top:0"><span>Jami</span><span id="ptot">${fms(total)}</span></div>${RATE() > 0 ? `<div class="t"><span>So‘mda</span><span>${fsom(total)}</span></div>` : ''}</div>
     <div class="sec"><h2>To‘lov</h2></div>
     <div class="panel pad">
-      <label class="field"><span>Zavodga hozir to‘ladim</span><div class="inp-wrap"><input class="inp num" data-money inputmode="decimal" value="${esc(PD.paid)}" oninput="PD.paid=this.value;keepPD();App.updPur()" placeholder="0 — hammasi qarzga"><span class="suf">$</span></div></label>
+      ${curField('purPaid', 'Zavodga hozir to‘ladim', 0, PD.paidCur)}
       <div class="quick"><button onclick="App.setPurPaid(1)">To‘liq to‘ladim</button><button onclick="App.setPurPaid(0)">Qarzga oldim</button></div>
       ${methodSeg(PD.method)}
       <div id="pdebt"></div>
       <label class="field"><span>Izoh</span><input class="inp" value="${esc(PD.note)}" oninput="PD.note=this.value;keepPD()" placeholder="Masalan: nakladnoy №"></label>
     </div>
     <button class="btn btn-primary btn-block mt" style="min-height:56px;font-size:17px" onclick="App.savePur()">${ic('check')}Kirimni saqlash</button>`;
-  return {top, body, after(){ bindSeg($('#view'), 'method', v => { PD.method = v; keepPD(); }); App.updPur(); }};
+  return {top, body, after(){
+    const v = $('#view');
+    bindSeg(v, 'method', m => { PD.method = m; keepPD(); });
+    const pi = $('#purPaid', v); if (PD.paid) pi.value = fmtInput(PD.paid, pi.dataset.cur === 'som' ? 0 : 2);
+    bindCur(v, () => { PD.paid = pi.value; PD.paidCur = pi.dataset.cur; keepPD(); App.updPur(); });
+    App.updPur();
+  }};
 }
 route('/purchase', () => purView(), 'sup');
 route('/purchase/:sid', sid => purView(sid), 'sup');
 App.updPur = function(){
-  const total = rnd(sum(PD.items, i => rnd(i.qty * i.cost))), paid = rnd(parseNum(PD.paid));
+  const total = rnd(sum(PD.items, i => rnd(i.qty * i.cost))), paid = purPaid();
   const el = $('#pdebt'); if (!el) return;
   const r = rnd(total - paid);
   el.innerHTML = r > 0 ? `<div class="note" style="background:var(--wine-soft);color:var(--wine)">Zavodga qarzim oshadi: <b>${fms(r)}</b></div>` : '';
 };
 App.setPurPaid = function(full){
   const total = sum(PD.items, i => rnd(i.qty * i.cost));
-  PD.paid = full ? String(total) : ''; keepPD(); render();
+  PD.paid = !full ? '' : PD.paidCur === 'som' && RATE() > 0 ? String(toSom(total)) : String(total).replace('.', ','); keepPD(); render();
 };
 App.pickSupplier = function(onPick){
   const debts = allSupplierDebts();
@@ -186,7 +204,8 @@ App.pickSupplier = function(onPick){
 App.savePur = async function(){
   if (!PD.supplierId) return toast('Zavodni tanlang', true);
   if (!PD.items.length) return toast('Kamida bitta mahsulot qo‘shing', true);
-  const pur = createPurchase({supplierId:PD.supplierId, date:PD.date, items:PD.items, paid:parseNum(PD.paid), method:PD.method, note:PD.note});
+  const pfx = PD.paidCur === 'som' && RATE() > 0 && parseNum(PD.paid) > 0 ? {cur:'som', som: rnd(parseNum(PD.paid), 0), rate: RATE()} : null;
+  const pur = createPurchase({supplierId:PD.supplierId, date:PD.date, items:PD.items, paid:purPaid(), payFx:pfx, method:PD.method, note:PD.note});
   const sid = PD.supplierId;
   PD = newPurDraft(); keepPD();
   await commit(`Kirim №${pur.no} saqlandi, omborga qo‘shildi`);
@@ -231,7 +250,7 @@ function qtySheet(kind, p, ex, idx){
     ${modes.length > 1 ? segHtml('mode', modes.map(m => [m.k, m.n]), mode) : ''}
     <div id="qf"></div>
     <label class="field"><span>${kind === 'sale' ? `Sotuv narxi, 1 ${U}` : `Zavod narxi, 1 ${U}`}</span><div class="inp-wrap"><input class="inp num" id="qprice" data-dec="4" inputmode="decimal" value="${inMoney(priceDefault)}"><span class="suf">$</span></div>
-      <small>${kind === 'sale' ? `Tannarx: ${fu(p.cost)} $ / ${U}` : `Oldingi tannarx: ${fu(p.cost)} $, sotuv narxi: ${fu(p.price)} $`}</small></label>
+      <small>${kind === 'sale' ? `Tannarx: ${fu(p.cost)} $ / ${U}${RATE() > 0 ? ', narx ≈ ' + fsom(priceDefault) + ' / ' + U : ''}` : `Oldingi tannarx: ${fu(p.cost)} $, sotuv narxi: ${fu(p.price)} $`}</small></label>
     ${kind === 'pur' ? `<label class="field"><span>Yangi sotuv narxi, 1 ${U} (ixtiyoriy)</span><div class="inp-wrap"><input class="inp num" id="qnp" data-dec="4" inputmode="decimal" value="${ex && ex.newPrice ? inMoney(ex.newPrice) : ''}" placeholder="${fu(p.price).replace(/\u00A0/g, ' ')}"><span class="suf">$</span></div><small>Bo‘sh qoldirsangiz, sotuv narxi o‘zgarmaydi.</small></label>` : ''}
     <div class="calc" id="qc"></div><div id="qw"></div>
     <div class="foot"><div class="btn-row">${ex ? `<button class="btn btn-danger" data-del style="flex:0 0 auto">${ic('trash')}</button>` : ''}<button class="btn ${kind === 'sale' ? 'btn-yellow' : 'btn-primary'}" data-ok>${ex ? 'Saqlash' : 'Qo‘shish'}</button></div></div>`;
@@ -255,7 +274,7 @@ function qtySheet(kind, p, ex, idx){
     let html;
     if (kind === 'sale'){
       const cs = rnd(r.qty * p.cost), pf = s - cs;
-      html = `<div class="formula">${esc(r.desc)}</div><div class="res">${fm(s)} <small>$</small></div>
+      html = `<div class="formula">${esc(r.desc)}</div><div class="res">${fm(s)} <small>$</small></div>${RATE() > 0 ? `<div class="formula">≈ ${fsom(s)}</div>` : ''}
         <div class="pf"><span>Tannarx ${fm(cs)}</span><span>Foyda <b class="${pf < 0 ? 'neg' : ''}">${fm(pf)}</b>${p.cost > 0 ? ` (${fq(markup(p.cost, price), 1)}%)` : ''}</span></div>
         ${mode === 'pack' ? `<div class="pf"><span>1 pochka narxi</span><span>${fm(p.packSize * price)}</span></div>` : ''}
         ${mode === 'sheet' ? `<div class="pf"><span>1 list narxi</span><span>${fm(parseNum(f.len) * p.width * price)}</span></div>` : ''}`;
@@ -428,8 +447,8 @@ App.quickPay = function(){
 App.paySheet = function(cid){
   const c = C(cid); const L = clientLedger(cid);
   const sh = sheet('To‘lov olish', `<div class="row" style="padding:0 0 12px;border:0"><div class="avatar">${esc(initials(c.name))}</div><div class="row-main"><div class="row-title">${esc(c.name)}</div>
-      <div class="row-sub">${L.debt > 0 ? 'Qarzi: <b class="c-recv">' + fms(L.debt) + '</b>' : 'Qarzi yo‘q'}</div></div></div>
-    <label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="pa" data-money inputmode="decimal" value="${L.debt > 0 ? fm(L.debt, ' ') : ''}"><span class="suf">$</span></div></label>
+      <div class="row-sub">${L.debt > 0 ? 'Qarzi: <b class="c-recv">' + fms(L.debt) + '</b>' + (RATE() > 0 ? ' ≈ ' + fsom(L.debt) : '') : 'Qarzi yo‘q'}</div></div></div>
+    ${curField('pa', 'Summa', L.debt > 0 ? L.debt : 0, 'usd')}
     ${L.debt > 0 ? `<div class="quick"><button data-q="1">To‘liq ${fm(L.debt)}</button><button data-q=".5">Yarmi</button></div>` : ''}
     ${methodSeg('naqd')}
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="pd" value="${today()}"></label>
@@ -438,15 +457,15 @@ App.paySheet = function(cid){
     ${c.phone ? `<label class="switch"><span>Mijozga SMS yuborish</span><input type="checkbox" id="psms" checked></label>` : ''}
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>${ic('check')}To‘lovni saqlash</button></div>`, {focus:'#pa'});
   bindInputs(sh.el);
-  const rest = () => { const a = rnd(nval('#pa', sh.el)), r = rnd(L.debt - a); $('#prest', sh.el).innerHTML = a > 0 ? `To‘lovdan keyin: ${r > 0 ? 'qarz <b>' + fms(r) + '</b>' : r < 0 ? 'avans <b>' + fms(-r) + '</b>' : '<b>qarz to‘liq yopiladi</b>'}` : ''; };
-  $('#pa', sh.el).addEventListener('input', rest); rest();
-  $$('[data-q]', sh.el).forEach(b => b.onclick = () => { $('#pa', sh.el).value = fmtInput(String(rnd(L.debt * Number(b.dataset.q))), 2); rest(); });
+  const rest = () => { const a = readCur(sh.el, 'pa').usd, r = rnd(L.debt - a); $('#prest', sh.el).innerHTML = a > 0 ? `To‘lovdan keyin: ${r > 0 ? 'qarz <b>' + fms(r) + '</b>' : r < 0 ? 'avans <b>' + fms(-r) + '</b>' : '<b>qarz to‘liq yopiladi</b>'}` : ''; };
+  bindCur(sh.el, rest); rest();
+  $$('[data-q]', sh.el).forEach(b => b.onclick = () => { setCur(sh.el, 'pa', rnd(L.debt * Number(b.dataset.q))); rest(); });
   $('[data-ok]', sh.el).onclick = async () => {
-    const a = rnd(nval('#pa', sh.el)); if (a <= 0) return toast('Summani kiriting', true);
-    const p = addPayment(cid, a, segVal(sh.el, 'method'), val('#pd', sh.el) || today(), val('#pn', sh.el).trim());
+    const {usd: a, fx} = readCur(sh.el, 'pa'); if (a <= 0) return toast('Summani kiriting', true);
+    const p = addPayment(cid, a, segVal(sh.el, 'method'), val('#pd', sh.el) || today(), val('#pn', sh.el).trim(), fx);
     const wantSms = $('#psms', sh.el) && $('#psms', sh.el).checked;
     sh.close(); await commit('To‘lov saqlandi'); render();
-    if (wantSms){ const d = clientLedger(cid).debt; smsPreview(c, smsText(DB.settings.sms.pay, {ism:c.name, summa:smsMoney(p.amount), jami_qarz:smsMoney(Math.max(0, d))})); }
+    if (wantSms){ const d = clientLedger(cid).debt; smsPreview(c, smsText(DB.settings.sms.pay, {ism:c.name, ...smsFx('summa', p.amount), ...smsFx('jami_qarz', Math.max(0, d))})); }
   };
 };
 App.delPayment = async function(id){
@@ -457,16 +476,16 @@ App.supPaySheet = function(sid){
   if (!sid){ if (!DB.suppliers.length) return App.supplierSheet(); return App.pickSupplier(id => App.supPaySheet(id)); }
   const s = S(sid); const L = supplierLedger(sid);
   const sh = sheet('Zavodga to‘lash', `<div class="row" style="padding:0 0 12px;border:0"><div class="avatar" style="background:var(--graphite);color:#fff">${ic('factory')}</div><div class="row-main"><div class="row-title">${esc(s.name)}</div>
-      <div class="row-sub">${L.debt > 0 ? 'Qarzim: <b class="c-pay">' + fms(L.debt) + '</b>' : 'Qarzim yo‘q'}</div></div></div>
-    <label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="sa" data-money inputmode="decimal" value="${L.debt > 0 ? fm(L.debt, ' ') : ''}"><span class="suf">$</span></div></label>
+      <div class="row-sub">${L.debt > 0 ? 'Qarzim: <b class="c-pay">' + fms(L.debt) + '</b>' + (RATE() > 0 ? ' ≈ ' + fsom(L.debt) : '') : 'Qarzim yo‘q'}</div></div></div>
+    ${curField('sa', 'Summa', L.debt > 0 ? L.debt : 0, 'usd')}
     ${methodSeg('naqd')}
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="sd" value="${today()}"></label>
       <label class="field"><span>Izoh</span><input class="inp" id="sn" placeholder="ixtiyoriy"></label></div>
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>${ic('check')}To‘lovni saqlash</button></div>`, {focus:'#sa'});
-  bindInputs(sh.el);
+  bindInputs(sh.el); bindCur(sh.el);
   $('[data-ok]', sh.el).onclick = async () => {
-    const a = rnd(nval('#sa', sh.el)); if (a <= 0) return toast('Summani kiriting', true);
-    DB.supPayments.push({id: uid(), date: val('#sd', sh.el) || today(), ts: Date.now(), supplierId: sid, amount: a, method: segVal(sh.el, 'method'), note: val('#sn', sh.el).trim()});
+    const {usd: a, fx} = readCur(sh.el, 'sa'); if (a <= 0) return toast('Summani kiriting', true);
+    DB.supPayments.push({id: uid(), date: val('#sd', sh.el) || today(), ts: Date.now(), supplierId: sid, amount: a, method: segVal(sh.el, 'method'), note: val('#sn', sh.el).trim(), ...fxOf(fx)});
     sh.close(); await commit('Zavodga to‘lov saqlandi'); render();
   };
 };
@@ -487,15 +506,15 @@ App.delPurchase = async function(id){
 
 /* ================= XARAJAT ================= */
 App.expenseSheet = function(){
-  const sh = sheet('Xarajat', `<label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="ea" data-money inputmode="decimal"><span class="suf">$</span></div></label>
+  const sh = sheet('Xarajat', `${curField('ea', 'Summa', 0, RATE() > 0 ? 'som' : 'usd')}
     <label class="field"><span>Turi</span><select class="inp" id="ec">${EXP_CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="ed" value="${today()}"></label>
       <label class="field"><span>Izoh</span><input class="inp" id="en" placeholder="ixtiyoriy"></label></div>
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>Saqlash</button></div>`, {focus:'#ea'});
-  bindInputs(sh.el);
+  bindInputs(sh.el); bindCur(sh.el);
   $('[data-ok]', sh.el).onclick = async () => {
-    const a = rnd(nval('#ea', sh.el)); if (a <= 0) return toast('Summani kiriting', true);
-    DB.expenses.push({id: uid(), date: val('#ed', sh.el) || today(), ts: Date.now(), cat: val('#ec', sh.el), amount: a, note: val('#en', sh.el).trim()});
+    const {usd: a, fx} = readCur(sh.el, 'ea'); if (a <= 0) return toast('Summani kiriting', true);
+    DB.expenses.push({id: uid(), date: val('#ed', sh.el) || today(), ts: Date.now(), cat: val('#ec', sh.el), amount: a, note: val('#en', sh.el).trim(), ...fxOf(fx)});
     sh.close(); await commit('Xarajat saqlandi'); render();
   };
 };
@@ -520,13 +539,13 @@ App.smsSale = function(id){
   const s = DB.sales.find(x => x.id === id); const c = s && C(s.clientId);
   if (!c || !c.phone) return toast('Mijozning telefoni yo‘q', true);
   const d = clientLedger(c.id).debt;
-  smsPreview(c, smsText(DB.settings.sms.sale, {ism:c.name, summa:smsMoney(s.total), tolandi:smsMoney(s.paid), qarz:smsMoney(Math.max(0, s.total - s.paid)), jami_qarz:smsMoney(Math.max(0, d)), muddat: s.due ? fd(s.due) : '', sana: fd(s.date)}));
+  smsPreview(c, smsText(DB.settings.sms.sale, {ism:c.name, ...smsFx('summa', s.total), ...smsFx('tolandi', s.paid), ...smsFx('qarz', Math.max(0, s.total - s.paid)), ...smsFx('jami_qarz', Math.max(0, d)), muddat: s.due ? fd(s.due) : '', sana: fd(s.date)}));
 };
 App.smsDebt = function(cid){
   const c = C(cid); if (!c || !c.phone) return toast('Mijozning telefoni yo‘q', true);
   const L = clientLedger(cid);
   const dues = L.sales.filter(s => L.rem[s.id] > 0 && s.due).map(s => s.due).sort();
-  smsPreview(c, smsText(DB.settings.sms.debt, {ism:c.name, jami_qarz:smsMoney(Math.max(0, L.debt)), muddat: dues[0] ? fd(dues[0]) : ''}));
+  smsPreview(c, smsText(DB.settings.sms.debt, {ism:c.name, ...smsFx('jami_qarz', Math.max(0, L.debt)), muddat: dues[0] ? fd(dues[0]) : ''}));
 };
 async function shareText(title, text){
   try { if (navigator.share){ await navigator.share({title, text}); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
@@ -540,9 +559,9 @@ App.shareSale = function(id){
   let t = `${DB.settings.shop || 'TUNIKA'}${DB.settings.phone ? ' ' + fPhone(DB.settings.phone) : ''}\nChek №${s.no}, ${fd(s.date)} ${ftime(s.ts)}\n${c ? 'Mijoz: ' + c.name + '\n' : ''}\n`;
   s.items.forEach((it, i) => { t += `${i + 1}) ${it.name}\n   ${it.desc}\n   ${fq(it.qty)} ${us(it.unit)} × ${fu(it.price)} = ${fm(it.sum)}\n`; });
   if (s.discount) t += `\nJami: ${fm(s.gross)}\nChegirma: ${fm(s.discount)}`;
-  t += `\nTo‘lanadi: ${fms(s.total)}\nTo‘landi: ${fm(s.paid)}`;
+  t += `\nTo‘lanadi: ${fms(s.total)}${(s.rate || RATE()) > 0 ? ' (' + fsom(s.total, s.rate || RATE()) + ')' : ''}\nTo‘landi: ${fm(s.paid)}`;
   if (L && L.rem[s.id] > 0) t += `\nShu chekdan qarz: ${fm(L.rem[s.id])}`;
-  if (L) t += `\nUmumiy qarz: ${fm(L.debt)}`;
+  if (L) t += `\nUmumiy qarz: ${fms(L.debt)}${RATE() > 0 ? ' (' + fsom(L.debt) + ')' : ''}`;
   shareText(`Chek №${s.no}`, plain(t));
 };
 App.shareClientAkt = function(cid){

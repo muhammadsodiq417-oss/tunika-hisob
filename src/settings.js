@@ -11,12 +11,19 @@ route('/settings', function viewSettings(){
       <label class="field" style="margin:0"><span>Telefoningiz</span><input class="inp num" type="tel" inputmode="tel" value="${esc(fPhone(st.phone))}" placeholder="+998 90 123 45 67" onchange="DB.settings.phone=normPhone(this.value);commit('Saqlandi')"></label>
     </div>
 
+    <div class="sec"><h2>Dollar kursi</h2></div>
+    <div class="panel pad">
+      <p class="small muted" style="margin-top:0">Hamma hisob dollarda yuritiladi. Kurs faqat so‘mdagi qiymatni ko‘rsatish va so‘mda olingan to‘lovni dollarga o‘tkazish uchun kerak. Har bir sotuv va to‘lov o‘sha paytdagi kurs bilan saqlanadi.</p>
+      <button class="btn btn-block" onclick="App.rateSheet()">${RATE() > 0 ? `1 $ = ${group(String(RATE()), '\u00A0')} so‘m — o‘zgartirish` : 'Kursni kiritish'}</button>
+      ${st.rateTs ? `<p class="small muted" style="margin-bottom:0">Oxirgi o‘zgarish: ${fd(dstr(new Date(st.rateTs)))} ${ftime(st.rateTs)}</p>` : ''}
+    </div>
+
     <div class="sec"><h2>Server</h2></div>
     <div class="panel pad" id="syncBox">${Sync.settingsHtml()}</div>
 
     <div class="sec"><h2>SMS matnlari</h2><button class="link" onclick="App.resetSms()">Asliga qaytarish</button></div>
     <div class="panel pad">
-      <p class="small muted" style="margin-top:0">O‘rniga qo‘yiladi: {ism} {summa} {tolandi} {qarz} {jami_qarz} {muddat} {sana} {dokon} {tel}</p>
+      <p class="small muted" style="margin-top:0">O‘rniga qo‘yiladi: {ism} {summa} {tolandi} {qarz} {jami_qarz} {muddat} {sana} {dokon} {tel} {kurs}. So‘mdagisi: {summa_som} {tolandi_som} {qarz_som} {jami_qarz_som}</p>
       <label class="field"><span>Sotuvdan keyin</span><textarea class="inp" rows="3" onchange="DB.settings.sms.sale=this.value;commit('Saqlandi')">${esc(st.sms.sale)}</textarea></label>
       <label class="field"><span>Qarz eslatmasi</span><textarea class="inp" rows="3" onchange="DB.settings.sms.debt=this.value;commit('Saqlandi')">${esc(st.sms.debt)}</textarea></label>
       <label class="field" style="margin:0"><span>To‘lov qabul qilinganda</span><textarea class="inp" rows="3" onchange="DB.settings.sms.pay=this.value;commit('Saqlandi')">${esc(st.sms.pay)}</textarea></label>
@@ -57,6 +64,25 @@ route('/settings', function viewSettings(){
   }};
 }, 'more');
 
+App.rateSheet = function(){
+  const st = DB.settings, hist = (st.rateHist || []).slice(-6).reverse();
+  const sh = sheet('Dollar kursi', `<label class="field"><span>1 $ necha so‘m</span><div class="inp-wrap"><input class="inp num" id="rt" data-dec="2" inputmode="decimal" value="${RATE() ? fmtInput(String(RATE()).replace('.', ','), 2) : ''}" placeholder="12 850"><span class="suf">so‘m</span></div>
+      <small>Kursni o‘zingiz kiritasiz: bozordagi yoki zavod bilan kelishilgan kurs.</small></label>
+    <div id="rtx" class="small muted" style="margin-bottom:10px"></div>
+    ${hist.length ? `<div class="small muted">Oldingi kurslar: ${hist.map(h => `${fd(h.d)} — ${group(String(h.r), ' ')}`).join('; ')}</div>` : ''}
+    <div class="foot"><button class="btn btn-primary btn-block" data-ok>Saqlash</button></div>`, {focus:'#rt'});
+  bindInputs(sh.el);
+  const ex = () => { const r = nval('#rt', sh.el); $('#rtx', sh.el).textContent = r > 0 ? `Masalan: 100 $ = ${group(String(rnd(100 * r, 0)), ' ')} so‘m; 1 000 000 so‘m = ${fm(rnd(1e6 / r))} $` : ''; };
+  $('#rt', sh.el).addEventListener('input', ex); ex();
+  $('[data-ok]', sh.el).onclick = async () => {
+    const r = rnd(nval('#rt', sh.el), 2);
+    if (!(r > 0)) return toast('Kursni kiriting', true);
+    if (r < 1000 || r > 100000){ if (!(await confirmBox('Kurs to‘g‘rimi?', `1 $ = ${group(String(r), ' ')} so‘m. Odatda kurs 10 000 — 15 000 atrofida bo‘ladi.`, 'Ha, to‘g‘ri'))) return; }
+    DB.settings.rate = r; DB.settings.rateTs = Date.now();
+    DB.settings.rateHist = [...(DB.settings.rateHist || []), {d: today(), r}].slice(-60);
+    sh.close(); await commit('Kurs saqlandi: 1 $ = ' + group(String(r), '\u00A0') + '\u00A0so‘m'); render();
+  };
+};
 App.resetSms = async function(){ DB.settings.sms = {...DEFAULT_SMS}; await commit('SMS matnlari tiklandi'); render(); };
 App.install = async function(){ const e = window._installEvt; if (!e) return; e.prompt(); await e.userChoice.catch(() => {}); window._installEvt = null; render(); };
 
@@ -143,7 +169,7 @@ App.importBackup = async function(file){
 App.wipe = async function(){
   if (!(await confirmBox('Hammasini o‘chirish', `Mahsulotlar, mijozlar, sotuvlar, qarzlar — hammasi o‘chadi${Sync.signedIn() ? ', <b>serverdagi nusxa ham</b>' : ''}. Avval zaxira oling!`, 'Davom etish', true))) return;
   if (!(await confirmBox('Aniqmi?', 'Bu amalni qaytarib bo‘lmaydi.', 'Ha, o‘chirilsin', true))) return;
-  const keep = {shop: DB.settings.shop, phone: DB.settings.phone, sms: DB.settings.sms, pinHash: DB.settings.pinHash};
+  const keep = {shop: DB.settings.shop, phone: DB.settings.phone, sms: DB.settings.sms, pinHash: DB.settings.pinHash, pinLen: DB.settings.pinLen, rate: DB.settings.rate, rateTs: DB.settings.rateTs, rateHist: DB.settings.rateHist};
   DB = freshDB(); Object.assign(DB.settings, keep);
   SD = newSaleDraft(); keepSD(); PD = newPurDraft(); keepPD();
   await commit('Ma’lumotlar o‘chirildi'); go('#/');
@@ -154,6 +180,7 @@ App.loadDemo = async function(){
   if (DB.products.length || DB.sales.length) return toast('Namuna faqat bo‘sh ilovaga yuklanadi', true);
   if (Sync.signedIn() && !(await confirmBox('Namuna ma’lumot', 'Namuna serverga ham yoziladi. Keyin “Hamma ma’lumotni o‘chirish” bilan tozalaysiz.', 'Yuklash'))) return;
   const t = today(), d = k => addDays(t, -k);
+  if (!RATE()){ DB.settings.rate = 12850; DB.settings.rateTs = Date.now(); DB.settings.rateHist = [{d: t, r: 12850}]; }
   const mk = (o) => { const id = uid(); DB.products.push({id, created:d(30), stock:0, archived:false, minStock:0, thick:0, width:0, packSize:0, ral:'', ...o}); return id; };
   const p1 = mk({name:'Profnastil S-8 0,40 mm', cat:'Profnastil', unit:'m2', width:1.15, cost:4.2, price:4.9, ral:'3005', thick:0.4, minStock:80});
   const p2 = mk({name:'Profnastil NS-35 0,45 mm', cat:'Profnastil', unit:'m2', width:1.0, cost:4.7, price:5.4, ral:'ZN', thick:0.45});
@@ -186,7 +213,7 @@ App.loadDemo = async function(){
   sale(cl[0], d(3), [[p1, 'sheet', {count:'18', len:'4.2'}], [p6, 'direct', {qty:'5'}]], 0, addDays(t, 10));
   sale(null, d(1), [[p4, 'piece', {count:'15', len:'3'}]], 1);
   sale(cl[2], t, [[p3, 'sheet', {count:'12', len:'4'}], [p7, 'direct', {qty:'120'}]], 0.5, addDays(t, 7));
-  addPayment(cl[1], 160, 'naqd', d(6), '');
+  addPayment(cl[1], toUsd(2000000), 'naqd', d(6), '', {cur:'som', som:2000000, rate:RATE()});
   addPayment(cl[2], 240, 'karta', d(2), '');
   DB.supPayments.push({id:uid(), date:d(8), ts:Date.now(), supplierId:s2, amount:240, method:'otkazma', note:''});
   DB.expenses.push({id:uid(), date:d(14), ts:Date.now(), cat:'Transport', amount:28, note:'Zavoddan olib kelish'},

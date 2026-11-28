@@ -225,6 +225,17 @@ select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 .inp-wrap{position:relative}
 .inp-wrap .suf{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--ink-3);font-size:15px;pointer-events:none}
 .inp-wrap .inp{padding-right:64px}
+.cur-wrap .inp{padding-right:84px}
+.cur-t{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-width:62px;height:38px;border-radius:9px;border:1px solid var(--line);
+  background:var(--zinc);color:var(--ink);font-weight:700;font-size:14px;padding:0 10px}
+.cur-t:active{background:var(--zinc-deep)}
+.cur-hint{font-variant-numeric:tabular-nums}
+.som{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hero-som{font-size:16px;color:#D9DEE2;margin-top:4px;font-variant-numeric:tabular-nums}
+.rate-chip{display:inline-flex;align-items:center;gap:8px;margin-top:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#E6EAED;
+  border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.rate-chip svg{width:16px;height:16px}
+.rate-chip.need{background:var(--yellow);color:var(--graphite);border-color:var(--yellow)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .seg{display:flex;background:var(--zinc);border-radius:12px;padding:3px;gap:3px;margin-bottom:14px;overflow-x:auto}
@@ -473,9 +484,9 @@ const METHODS = {naqd:'Naqd', karta:'Karta', otkazma:'O‘tkazma'};
 const EXP_CATS = ['Transport','Yuk tushirish','Ijara','Kommunal','Telefon/internet','Soliq','Boshqa'];
 
 const DEFAULT_SMS = {
-  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} $. To'landi: {tolandi} $. Umumiy qarzingiz: {jami_qarz} $. Rahmat! Tel: {tel}",
-  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} $. Iltimos, to'lovni amalga oshiring. Tel: {tel}",
-  pay:  "{dokon}: Hurmatli {ism}, {summa} $ to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} $. Rahmat!",
+  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} $ ({summa_som} so'm). To'landi: {tolandi} $. Umumiy qarzingiz: {jami_qarz} $ ({jami_qarz_som} so'm). Rahmat! Tel: {tel}",
+  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} $ ({jami_qarz_som} so'm, kurs {kurs}). Iltimos, to'lovni amalga oshiring. Tel: {tel}",
+  pay:  "{dokon}: Hurmatli {ism}, {summa} $ ({summa_som} so'm) to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} $. Rahmat!",
 };
 
 function freshDB(){
@@ -484,6 +495,7 @@ function freshDB(){
     settings:{
       shop:'', phone:'', sms:{...DEFAULT_SMS}, pinHash:'', oversell:false, costMethod:'avg',
       saleNo:0, purNo:0, lastBackup:0, created:Date.now(),
+      rate:0, rateTs:0, rateHist:[],   // dollar kursi: 1 $ = rate so‘m (qo‘lda kiritiladi)
     },
     products:[], clients:[], suppliers:[],
     sales:[], payments:[], purchases:[], supPayments:[], expenses:[], adjustments:[],
@@ -542,6 +554,21 @@ function fq(n, d=3){
   return (neg ? '−' : '') + group(i, ' ') + (f ? ',' + f : '');
 }
 const us = u => (UNITS[u] || UNITS.dona).s;
+
+/* ---------- Dollar kursi (so‘m) ---------- */
+const RATE = () => Number(DB.settings.rate) || 0;
+/** $ -> so‘m (butun so‘mgacha) */
+const toSom = (usd, rate = RATE()) => rnd(usd * rate, 0);
+/** so‘m -> $ (sentgacha) */
+const toUsd = (som, rate = RATE()) => rate > 0 ? rnd(som / rate, 2) : 0;
+function fsom(usd, rate = RATE()){
+  if (!(rate > 0)) return '';
+  const v = toSom(usd, rate);
+  return (v < 0 ? '\u2212' : '') + group(String(Math.abs(v)), '\u00A0') + '\u00A0so‘m';
+}
+/** to‘lov valyutasi haqida yozuv: {cur:'som', som, rate} */
+function fxOf(fx){ return fx && fx.cur === 'som' && fx.rate > 0 ? {cur:'som', som: rnd(fx.som, 0), rate: fx.rate} : {}; }
+const fxNote = p => p && p.cur === 'som' ? `${group(String(p.som), '\u00A0')}\u00A0so‘m, kurs ${group(String(p.rate), '\u00A0')}` : '';
 
 function pad2(n){ return String(n).padStart(2, '0'); }
 function today(){ const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
@@ -770,12 +797,12 @@ function createSale(d){
   const sale = {
     id: uid(), no: DB.settings.saleNo, date: d.date || today(), ts: Date.now(),
     clientId: d.clientId || null, items, gross, discount, total, costTotal,
-    profit: rnd(total - costTotal), paid, method: d.method || 'naqd', due: d.due || '', note: d.note || '',
+    profit: rnd(total - costTotal), paid, method: d.method || 'naqd', due: d.due || '', note: d.note || '', rate: DB.settings.rate || 0,
   };
   DB.sales.push(sale);
   for (const it of items){ const p = P(it.pid); if (p) p.stock = rnd(p.stock - it.qty, 3); }
   if (paid > 0){
-    DB.payments.push({id: uid(), date: sale.date, ts: sale.ts, clientId: sale.clientId, amount: paid, method: sale.method, saleId: sale.id, note: 'Sotuv №' + sale.no});
+    DB.payments.push({id: uid(), date: sale.date, ts: sale.ts, clientId: sale.clientId, amount: paid, method: sale.method, saleId: sale.id, note: 'Sotuv №' + sale.no, ...fxOf(d.payFx)});
   }
   return sale;
 }
@@ -785,8 +812,8 @@ function deleteSale(id){
   DB.payments = DB.payments.filter(p => p.saleId !== id);
   DB.sales = DB.sales.filter(x => x.id !== id);
 }
-function addPayment(cid, amount, method, date, note){
-  const p = {id: uid(), date: date || today(), ts: Date.now(), clientId: cid, amount: rnd(amount), method: method || 'naqd', note: note || ''};
+function addPayment(cid, amount, method, date, note, fx){
+  const p = {id: uid(), date: date || today(), ts: Date.now(), clientId: cid, amount: rnd(amount), method: method || 'naqd', note: note || '', ...fxOf(fx)};
   DB.payments.push(p); return p;
 }
 
@@ -798,7 +825,7 @@ function createPurchase(d){
   }));
   const total = rnd(sum(items, i => i.sum));
   DB.settings.purNo = (DB.settings.purNo || 0) + 1;
-  const pur = {id: uid(), no: DB.settings.purNo, date: d.date || today(), ts: Date.now(), supplierId: d.supplierId, items, total, paid: rnd(d.paid || 0), note: d.note || ''};
+  const pur = {id: uid(), no: DB.settings.purNo, date: d.date || today(), ts: Date.now(), supplierId: d.supplierId, items, total, paid: rnd(d.paid || 0), note: d.note || '', rate: DB.settings.rate || 0};
   for (const it of items){
     const p = P(it.pid); if (!p) continue;
     const before = Math.max(0, p.stock);
@@ -808,7 +835,7 @@ function createPurchase(d){
   }
   d.items.forEach(it => { const p = P(it.pid); if (p && it.newPrice > 0) p.price = rnd(it.newPrice, 4); });
   DB.purchases.push(pur);
-  if (pur.paid > 0) DB.supPayments.push({id: uid(), date: pur.date, ts: pur.ts, supplierId: pur.supplierId, amount: pur.paid, method: d.method || 'naqd', purchaseId: pur.id, note: 'Kirim №' + pur.no});
+  if (pur.paid > 0) DB.supPayments.push({id: uid(), date: pur.date, ts: pur.ts, supplierId: pur.supplierId, amount: pur.paid, method: d.method || 'naqd', purchaseId: pur.id, note: 'Kirim №' + pur.no, ...fxOf(d.payFx)});
   return pur;
 }
 function deletePurchase(id){
@@ -880,12 +907,16 @@ const lowStock = () => DB.products.filter(p => !p.archived && (p.stock <= 0 || (
 /* ---------- SMS ---------- */
 function smsText(tpl, vars){
   let t = String(tpl || '');
-  const v = Object.assign({dokon: DB.settings.shop || 'Tunika', tel: fPhone(DB.settings.phone) || ''}, vars);
+  if (!(RATE() > 0)) t = t.replace(/\s*\([^)]*so['‘]m[^)]*\)/g, '');   // kurs yo‘q bo‘lsa so‘m qavslari olib tashlanadi
+  const v = Object.assign({dokon: DB.settings.shop || 'Tunika', tel: fPhone(DB.settings.phone) || '', kurs: group(String(RATE()), ' ')}, vars);
   t = t.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? String(v[k]) : '');
   // SMS arzon bo‘lishi uchun (lotin, 160 belgi): maxsus belgilarni oddiyiga
+  t = t.replace(/\s*\(\s*so['‘]m\)/g, '');
   return t.replace(/[‘’ʻʼ`]/g, "'").replace(/[  ]/g, ' ').replace(/−/g, '-').replace(/ {2,}/g, ' ').replace(/Tel:\s*$/,'').trim();
 }
 const smsMoney = n => fm(n, ' ');
+const smsSom = n => RATE() > 0 ? group(String(Math.abs(toSom(n))), ' ') : '';
+const smsFx = (k, n) => ({[k]: smsMoney(n), [k + '_som']: smsSom(n)});
 function smsHref(phone, text){
   const p = normPhone(phone);
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1005,12 +1036,12 @@ function fmtInput(v, dec){
 function bindInputs(root){
   $$('input[data-money],input[data-dec]', root).forEach(inp => {
     if (inp._b) return; inp._b = true;
-    const dec = inp.hasAttribute('data-money') ? 2 : (Number(inp.getAttribute('data-dec')) || 3);
-    if (inp.value) inp.value = fmtInput(inp.value, dec);
+    const dec = () => inp.dataset.cur === 'som' ? 0 : inp.hasAttribute('data-money') ? 2 : (Number(inp.getAttribute('data-dec')) || 3);
+    if (inp.value) inp.value = fmtInput(inp.value, dec());
     inp.addEventListener('input', () => {
       const before = inp.value, pos = inp.selectionStart;
       const digitsBefore = before.slice(0, pos).replace(/[^0-9,]/g, '').length;
-      inp.value = fmtInput(before, dec);
+      inp.value = fmtInput(before, dec());
       let k = 0, np = 0;
       while (np < inp.value.length && k < digitsBefore){ if (/[0-9,]/.test(inp.value[np])) k++; np++; }
       try { inp.setSelectionRange(np, np); } catch(e){}
@@ -1019,6 +1050,50 @@ function bindInputs(root){
   });
 }
 const val = (sel, root=document) => { const e = $(sel, root); return e ? e.value : ''; };
+
+/* ---------- Valyutali summa maydoni ($ yoki so‘m) ---------- */
+/** id — input id; usd — boshlang‘ich qiymat ($); cur — 'usd' | 'som' */
+function curField(id, label, usd, cur='usd', extra=''){
+  if (!(RATE() > 0)) cur = 'usd';
+  const v = usd ? (cur === 'som' ? String(toSom(usd)) : String(rnd(usd)).replace('.', ',')) : '';
+  return `<label class="field"><span>${label}</span><div class="inp-wrap cur-wrap">
+      <input class="inp num" id="${id}" data-money data-cur="${cur}" inputmode="decimal" value="${esc(v)}" placeholder="0" ${extra}>
+      <button type="button" class="cur-t" data-for="${id}" aria-label="Valyutani almashtirish">${cur === 'som' ? 'so‘m' : '$'}</button></div>
+    <small class="cur-hint" data-hint="${id}"></small></label>`;
+}
+/** Maydon qiymatini $ ga o‘girib qaytaradi: {usd, fx} */
+function readCur(root, id){
+  const inp = $('#' + id, root); if (!inp) return {usd:0, fx:null};
+  const n = parseNum(inp.value);
+  if (inp.dataset.cur === 'som') return {usd: toUsd(n), fx: {cur:'som', som: rnd(n, 0), rate: RATE()}};
+  return {usd: rnd(n), fx: null};
+}
+function setCur(root, id, usd){
+  const inp = $('#' + id, root); if (!inp) return;
+  inp.value = !usd ? '' : inp.dataset.cur === 'som' ? fmtInput(String(toSom(usd)), 0) : fmtInput(String(rnd(usd)), 2);
+  curHint(root, id);
+}
+function curHint(root, id){
+  const inp = $('#' + id, root), h = $(`[data-hint="${id}"]`, root); if (!inp || !h) return;
+  const n = parseNum(inp.value);
+  if (!(RATE() > 0)){ h.innerHTML = ''; return; }
+  h.textContent = !n ? `Kurs: 1 $ = ${group(String(RATE()), ' ')} so‘m` : inp.dataset.cur === 'som' ? `= ${fms(toUsd(n))} (kurs ${group(String(RATE()), ' ')})` : `≈ ${fsom(n)}`;
+}
+/** Valyuta tugmalari va izohlarni ulash; onChange — qiymat o‘zgarganda */
+function bindCur(root, onChange){
+  $$('.cur-t', root).forEach(b => {
+    const id = b.dataset.for, inp = $('#' + id, root);
+    b.onclick = () => {
+      if (!(RATE() > 0)) return toast('Avval dollar kursini kiriting (Sozlamalar yoki bosh sahifa)', true);
+      const {usd} = readCur(root, id);
+      inp.dataset.cur = inp.dataset.cur === 'som' ? 'usd' : 'som';
+      b.textContent = inp.dataset.cur === 'som' ? 'so‘m' : '$';
+      setCur(root, id, usd); if (onChange) onChange(id);
+    };
+    inp.addEventListener('input', () => { curHint(root, id); if (onChange) onChange(id); });
+    curHint(root, id);
+  });
+}
 const nval = (sel, root=document) => parseNum(val(sel, root));
 const inMoney = n => n ? fmtInput(String(rnd(n, 4)).replace('.', ','), 4) : '';
 
@@ -1124,7 +1199,9 @@ route('/', function viewHome(){
     <div class="hero">
       <div class="hero-label">Bugungi foyda, ${fdLong(t)}</div>
       <div class="hero-num ${R.profit < 0 ? 'c-loss' : ''}" id="heroNum" data-v="${R.profit}">${fm(R.profit)}<small>$</small></div>
+      ${RATE() > 0 ? `<div class="hero-som">≈ ${fsom(R.profit)}</div>` : ''}
       <div class="hero-meta"><span>Savdo <b class="num">${fm(R.revenue)}</b></span><span><b>${R.count}</b> ta sotuv</span><span>Tushum <b class="num">${fm(R.received)}</b></span></div>
+      <button class="rate-chip ${RATE() > 0 ? '' : 'need'}" onclick="App.rateSheet()">${RATE() > 0 ? `Kurs: 1 $ = ${group(String(RATE()), '\u00A0')} so‘m` : 'Dollar kursini kiriting'}${ic('edit')}</button>
     </div>`;
 
   let body = '';
@@ -1142,8 +1219,8 @@ route('/', function viewHome(){
       <button class="btn btn-block" onclick="App.loadDemo()">Namuna ma’lumot bilan ko‘rib chiqish</button></div>`;
 
   body += `<div class="panel split mt">
-      <a href="#/debts"><div class="lbl">Mijozlar qarzi</div><div class="big c-recv">${fm(recv)}</div><div class="cap">menga qaytadi</div></a>
-      <a href="#/suppliers"><div class="lbl">Zavodga qarzim</div><div class="big c-pay">${fm(pay)}</div><div class="cap">men to‘layman</div></a>
+      <a href="#/debts"><div class="lbl">Mijozlar qarzi</div><div class="big c-recv">${fm(recv)}</div><div class="cap">${RATE() > 0 ? '≈ ' + fsom(recv) : 'menga qaytadi'}</div></a>
+      <a href="#/suppliers"><div class="lbl">Zavodga qarzim</div><div class="big c-pay">${fm(pay)}</div><div class="cap">${RATE() > 0 ? '≈ ' + fsom(pay) : 'men to‘layman'}</div></a>
     </div>
     <div class="panel stats mt">
       <div><div class="lbl">Oy savdosi</div><div class="val">${shortNum(M.revenue)}</div></div>
@@ -1227,10 +1304,11 @@ route('/sale/:id', function viewSale(id){
       <div class="totals" style="border-top:1px dashed var(--line);padding-top:8px">
         ${s.discount ? `<div class="t"><span>Jami</span><span>${fm(s.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-s.discount)}</span></div>` : ''}
         <div class="t grand"><span>To‘lanadi</span><span>${fms(s.total)}</span></div>
+        ${(s.rate || RATE()) > 0 ? `<div class="t"><span>So‘mda (kurs ${group(String(s.rate || RATE()), ' ')})</span><span style="font-weight:700">${fsom(s.total, s.rate || RATE())}</span></div>` : ''}
         <div class="t"><span>To‘landi (${METHODS[s.method] || 'Naqd'})</span><span>${fm(s.paid)}</span></div>
         ${rem > 0 ? `<div class="t"><span>Shu chekdan qarz</span><span class="c-recv" style="font-weight:700">${fm(rem)}</span></div>` : ''}
         ${s.due && rem > 0 ? `<div class="t"><span>To‘lov muddati</span><span>${fd(s.due)}</span></div>` : ''}
-        ${L ? `<div class="t"><span>Mijozning umumiy qarzi</span><span style="font-weight:700">${fm(L.debt)}</span></div>` : ''}
+        ${L ? `<div class="t"><span>Mijozning umumiy qarzi</span><span style="font-weight:700">${fms(L.debt)}</span></div>${RATE() > 0 && L.debt ? `<div class="t"><span>So‘mda (bugungi kurs)</span><span>${fsom(L.debt)}</span></div>` : ''}` : ''}
       </div>
       ${s.note ? `<div class="small muted mt-s">Izoh: ${esc(s.note)}</div>` : ''}
     </div>
@@ -1288,7 +1366,7 @@ function clientEntries(L){
   const e = [];
   if (L.opening) e.push({date:'', ts:0, title:'Eski qarz', sub:'boshlang‘ich qoldiq', delta: L.opening});
   for (const s of L.sales) e.push({date:s.date, ts:s.ts, title:`Sotuv №${s.no}`, sub: saleSummary(s), delta:s.total, href:`#/sale/${s.id}`});
-  for (const p of L.pays) e.push({date:p.date, ts:p.ts + 1, title:'To‘lov', sub:(METHODS[p.method] || '') + (p.note ? ', ' + p.note : ''), delta:-p.amount, pid:p.id});
+  for (const p of L.pays) e.push({date:p.date, ts:p.ts + 1, title:'To‘lov', sub:[METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).join(', '), delta:-p.amount, pid:p.id});
   return e.sort(byTime);
 }
 route('/client/:id', function viewClient(id){
@@ -1303,7 +1381,7 @@ route('/client/:id', function viewClient(id){
     <div class="prof mt-s"><div class="avatar">${esc(initials(c.name))}</div><div style="min-width:0"><h1 class="page-title" style="white-space:normal">${esc(c.name)}</h1>
       <div class="page-sub">${esc(fPhone(c.phone) || 'telefon yo‘q')}${c.address ? ', ' + esc(c.address) : ''}</div></div></div>
     <div class="prof-debt"><div class="lbl">${L.debt > 0 ? 'Qarzi' : L.debt < 0 ? 'Avans (oldindan to‘lagan)' : 'Qarzi yo‘q'}</div>
-      <div class="big" style="color:${L.debt > 0 ? 'var(--yellow)' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`;
+      <div class="big" style="color:${L.debt > 0 ? 'var(--yellow)' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(Math.abs(L.debt))}, kurs ${group(String(RATE()), ' ')}</div>` : ''}</div>`;
   const body = `${late.length ? `<div class="warn">${ic('alert')} Muddati o‘tgan: ${late.map(s => `№${s.no} (${fd(s.due)})`).join(', ')}</div>` : ''}
     <div class="actions">
       <button class="act" onclick="App.paySheet('${id}')">${ic('coin')}To‘lov olish</button>
@@ -1319,7 +1397,7 @@ route('/client/:id', function viewClient(id){
     <div class="sec"><h2>Akt sverka</h2><button class="link" onclick="App.shareClientAkt('${id}')">Ulashish</button></div>
     <div class="panel">${e.length ? ledgerRows(e) : emptyBox('Harakat yo‘q', 'Sotuv yoki to‘lov kiritilganda shu yerda ko‘rinadi.')}</div>
     ${L.pays.length ? `<div class="sec"><h2>To‘lovlar</h2></div><div class="panel">${L.pays.slice().reverse().map(p => `
-      <div class="row"><div class="row-main"><div class="row-title num">${fm(p.amount)}</div><div class="row-sub">${fd(p.date)}, ${METHODS[p.method] || ''}${p.note ? ', ' + esc(p.note) : ''}</div></div>
+      <div class="row"><div class="row-main"><div class="row-title num">${fms(p.amount)}</div><div class="row-sub">${[fd(p.date), METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).map(esc).join(', ')}</div></div>
       ${p.saleId ? '' : `<button class="icon-btn" onclick="App.delPayment('${p.id}')" aria-label="To‘lovni o‘chirish">${ic('trash')}</button>`}</div>`).join('')}</div>` : ''}
     ${c.note ? `<div class="note mt">${esc(c.note)}</div>` : ''}
     ${!L.sales.length && !L.pays.length ? `<button class="btn btn-danger btn-block mt" onclick="App.delClient('${id}')">${ic('trash')}Mijozni o‘chirish</button>` : ''}`;
@@ -1333,12 +1411,12 @@ route('/debts', function viewDebts(){
   const od = new Map(overdueList().map(o => [o.c.id, o]));
   const recv = sum(list, c => debts[c.id]);
   const top = topBar('Nasiyalar', {back:'#/more', sub:`${list.length} ta qarzdor`,
-    extra:`<div class="prof-debt"><div class="lbl">Menga qaytishi kerak</div><div class="big" style="color:var(--yellow)">${fm(recv)}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`});
+    extra:`<div class="prof-debt"><div class="lbl">Menga qaytishi kerak</div><div class="big" style="color:var(--yellow)">${fm(recv)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(recv)}</div>` : ''}</div>`});
   const body = `<div class="panel">${list.length ? list.map(c => { const o = od.get(c.id); return `
     <div class="row"><a href="#/client/${c.id}" style="display:flex;gap:12px;align-items:center;flex:1;min-width:0;text-decoration:none;color:inherit">
       <div class="avatar">${esc(initials(c.name))}</div>
       <div class="row-main"><div class="row-title">${esc(c.name)}</div><div class="row-sub">${o ? `<span class="badge b-late">${o.days} kun kechikdi</span>` : esc(fPhone(c.phone) || 'telefon yo‘q')}</div></div>
-      <div class="row-end"><div class="row-amt c-recv">${fm(debts[c.id])}</div></div></a>
+      <div class="row-end"><div class="row-amt c-recv">${fm(debts[c.id])}</div>${RATE() > 0 ? `<div class="row-amt-sub">${fsom(debts[c.id])}</div>` : ''}</div></a>
       <button class="icon-btn" style="color:var(--blue)" onclick="App.smsDebt('${c.id}')" ${c.phone ? '' : 'disabled'} aria-label="SMS eslatma">${ic('sms')}</button></div>`; }).join('')
     : emptyBox('Nasiya yo‘q', 'Hamma mijozlar hisob-kitobni yopgan.')}</div>`;
   return {top, body};
@@ -1351,7 +1429,7 @@ route('/suppliers', function viewSuppliers(){
   const list = DB.suppliers.slice().sort((a, b) => (debts[b.id] || 0) - (debts[a.id] || 0));
   const top = topBar('Zavodlar', {back:'', sub:'Zavoddan olingan mahsulot va qarzlarim',
     right:`<button class="icon-btn" onclick="App.supplierSheet()" aria-label="Zavod qo‘shish">${ic('plus')}</button>`,
-    extra:`<div class="prof-debt"><div class="lbl">Zavodlarga qarzim</div><div class="big" style="color:#FFB3BC">${fm(pay)}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`});
+    extra:`<div class="prof-debt"><div class="lbl">Zavodlarga qarzim</div><div class="big" style="color:#FFB3BC">${fm(pay)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(pay)}</div>` : ''}</div>`});
   const body = `<div class="btn-row"><a class="btn btn-primary" href="#/purchase">${ic('truck')}Zavoddan kirim</a><button class="btn" onclick="App.supPaySheet()">${ic('coin')}Zavodga to‘lash</button></div>
     <div class="panel mt">${list.length ? list.map(s => { const d = debts[s.id] || 0; return `
       <a class="row" href="#/supplier/${s.id}"><div class="avatar" style="background:var(--graphite);color:#fff">${ic('factory')}</div>
@@ -1368,14 +1446,14 @@ route('/supplier/:id', function viewSupplier(id){
   const e = [];
   if (L.opening) e.push({date:'', ts:0, title:'Eski qarz', sub:'boshlang‘ich qoldiq', delta:L.opening});
   for (const p of L.purs) e.push({date:p.date, ts:p.ts, title:`Kirim №${p.no}`, sub: p.items.length ? p.items[0].name + (p.items.length > 1 ? ` va yana ${p.items.length - 1}` : '') : '', delta:p.total, href:`#/purchase-view/${p.id}`});
-  for (const p of L.pays) e.push({date:p.date, ts:p.ts + 1, title:'To‘lov', sub:(METHODS[p.method] || '') + (p.note ? ', ' + p.note : ''), delta:-p.amount});
+  for (const p of L.pays) e.push({date:p.date, ts:p.ts + 1, title:'To‘lov', sub:[METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).join(', '), delta:-p.amount});
   e.sort(byTime);
   const top = `<div class="top-row"><a class="icon-btn" href="#/suppliers" aria-label="Orqaga">${ic('back')}</a><div style="flex:1"></div>
       <button class="icon-btn" onclick="App.supplierSheet('${id}')" aria-label="Tahrirlash">${ic('edit')}</button></div>
     <div class="prof mt-s"><div class="avatar">${ic('factory')}</div><div style="min-width:0"><h1 class="page-title" style="white-space:normal">${esc(s.name)}</h1>
       <div class="page-sub">${esc(fPhone(s.phone) || 'telefon yo‘q')}</div></div></div>
     <div class="prof-debt"><div class="lbl">${L.debt >= 0 ? 'Mening qarzim' : 'Oldindan to‘laganim'}</div>
-      <div class="big" style="color:${L.debt > 0 ? '#FFB3BC' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>`;
+      <div class="big" style="color:${L.debt > 0 ? '#FFB3BC' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(Math.abs(L.debt))}, kurs ${group(String(RATE()), ' ')}</div>` : ''}</div>`;
   const body = `<div class="actions">
       <a class="act" href="#/purchase/${id}">${ic('truck')}Kirim</a>
       <button class="act" onclick="App.supPaySheet('${id}')">${ic('coin')}To‘lash</button>
@@ -1390,7 +1468,7 @@ route('/supplier/:id', function viewSupplier(id){
     <div class="sec"><h2>Akt sverka</h2></div>
     <div class="panel">${e.length ? ledgerRows(e) : emptyBox('Harakat yo‘q', 'Zavoddan kirim yoki to‘lov kiritilganda ko‘rinadi.')}</div>
     ${L.pays.length ? `<div class="sec"><h2>To‘lovlar</h2></div><div class="panel">${L.pays.slice().reverse().map(p => `
-      <div class="row"><div class="row-main"><div class="row-title num">${fm(p.amount)}</div><div class="row-sub">${fd(p.date)}, ${METHODS[p.method] || ''}${p.note ? ', ' + esc(p.note) : ''}</div></div>
+      <div class="row"><div class="row-main"><div class="row-title num">${fms(p.amount)}</div><div class="row-sub">${[fd(p.date), METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).map(esc).join(', ')}</div></div>
       ${p.purchaseId ? '' : `<button class="icon-btn" onclick="App.delSupPayment('${p.id}')" aria-label="To‘lovni o‘chirish">${ic('trash')}</button>`}</div>`).join('')}</div>` : ''}
     ${!L.purs.length && !L.pays.length ? `<button class="btn btn-danger btn-block mt" onclick="App.delSupplier('${id}')">${ic('trash')}Zavodni o‘chirish</button>` : ''}`;
   return {top, body};
@@ -1450,7 +1528,7 @@ route('/product/:id', function viewProduct(id){
     extra:`<div class="prof-debt"><div class="lbl">Qoldiq</div><div class="big" style="color:${p.stock <= 0 ? '#FFB3BC' : '#fff'}">${fq(p.stock)}<small style="font-size:20px;color:#C5CCD2"> ${us(p.unit)}</small></div>${p.packSize > 0 ? `<div class="page-sub">${esc(stockText(p))}</div>` : ''}</div>`});
   const body = `<div class="panel kpi">
       <div><div class="lbl">Tannarx (1 ${us(p.unit)})</div><div class="val">${fu(p.cost)}</div></div>
-      <div><div class="lbl">Sotuv narxi</div><div class="val">${fu(p.price)}</div></div>
+      <div><div class="lbl">Sotuv narxi</div><div class="val">${fu(p.price)}</div>${RATE() > 0 ? `<div class="som">≈ ${fsom(p.price)}</div>` : ''}</div>
       <div><div class="lbl">1 ${us(p.unit)} dan foyda</div><div class="val ${profitCls(p.price - p.cost)}">${fu(p.price - p.cost)}</div></div>
       <div><div class="lbl">Ustama</div><div class="val">${fq(markup(p.cost, p.price), 1)}%</div></div>
       ${p.packSize > 0 ? `<div><div class="lbl">Pochkada</div><div class="val">${fq(p.packSize)} ${us(p.unit)}</div></div><div><div class="lbl">1 pochka narxi</div><div class="val">${shortNum(p.packSize * p.price)}</div></div>` : ''}
@@ -1525,7 +1603,7 @@ route('/reports', function viewReports(){
   const body = `<div class="pill-row">${[['today','Bugun'],['week','7 kun'],['month','Shu oy'],['pmonth','O‘tgan oy'],['year','Shu yil'],['all','Hammasi'],['custom','Sana tanlash']].map(([k, n]) => `<button class="pill" aria-pressed="${repFilter.p === k}" onclick="repFilter.p='${k}';render()">${n}</button>`).join('')}</div>
     ${repFilter.p === 'custom' ? `<div class="grid2"><label class="field"><span>Dan</span><input class="inp" type="date" value="${a}" onchange="repFilter.a=this.value;render()"></label><label class="field"><span>Gacha</span><input class="inp" type="date" value="${b}" onchange="repFilter.b=this.value;render()"></label></div>` : ''}
     <div class="panel kpi">
-      <div class="wide"><div class="lbl">Sof foyda (foyda − xarajat)</div><div class="val ${R.net < 0 ? 'c-loss' : ''}">${fm(R.net)}<small style="font-size:20px;color:#C5CCD2"> $</small></div></div>
+      <div class="wide"><div class="lbl">Sof foyda (foyda − xarajat)</div><div class="val ${R.net < 0 ? 'c-loss' : ''}">${fm(R.net)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="hero-som">≈ ${fsom(R.net)} (bugungi kurs)</div>` : ''}</div>
       <div><div class="lbl">Savdo</div><div class="val">${shortNum(R.revenue)}</div></div>
       <div><div class="lbl">Tannarx</div><div class="val">${shortNum(R.cost)}</div></div>
       <div><div class="lbl">Yalpi foyda</div><div class="val ${profitCls(R.profit)}">${shortNum(R.profit)}</div></div>
@@ -1556,8 +1634,8 @@ route('/reports', function viewReports(){
       ${Object.entries(expByCat).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="r">${fm(v)}</td></tr>`).join('')}</table></div>` : ''}
     <div class="sec"><h2>Hozirgi holat</h2></div>
     <div class="panel tbl-wrap"><table class="tbl">
-      <tr><td>Mijozlar qarzi (menga)</td><td class="r c-recv"><b>${fm(debts)}</b></td></tr>
-      <tr><td>Zavodlarga qarzim</td><td class="r c-pay"><b>${fm(pay)}</b></td></tr>
+      <tr><td>Mijozlar qarzi (menga)</td><td class="r c-recv"><b>${fm(debts)}</b>${RATE() > 0 ? `<div class="som">${fsom(debts)}</div>` : ''}</td></tr>
+      <tr><td>Zavodlarga qarzim</td><td class="r c-pay"><b>${fm(pay)}</b>${RATE() > 0 ? `<div class="som">${fsom(pay)}</div>` : ''}</td></tr>
       <tr><td>Ombor qoldig‘i, tannarxda</td><td class="r">${fm(sv.atCost)}</td></tr>
       <tr><td>Ombor qoldig‘i, sotuv narxida</td><td class="r">${fm(sv.atPrice)}</td></tr>
       <tr><td>Ombordagi kutilayotgan foyda</td><td class="r c-profit">${fm(sv.atPrice - sv.atCost)}</td></tr>
@@ -1573,7 +1651,7 @@ route('/expenses', function viewExpenses(){
   const top = topBar('Xarajatlar', {back:'#/more', sub:`Jami ${fms(sum(list, e => e.amount))}`,
     right:`<button class="icon-btn" onclick="App.expenseSheet()" aria-label="Xarajat qo‘shish">${ic('plus')}</button>`});
   const body = `<div class="pill-row">${PERIODS.map(([k, n]) => `<button class="pill" aria-pressed="${expFilter.p === k}" onclick="expFilter.p='${k}';render()">${n}</button>`).join('')}</div>
-    <div class="panel">${list.length ? list.map(e => `<div class="row"><div class="avatar">${ic('cash')}</div><div class="row-main"><div class="row-title">${esc(e.cat)}</div><div class="row-sub">${fd(e.date)}${e.note ? ', ' + esc(e.note) : ''}</div></div>
+    <div class="panel">${list.length ? list.map(e => `<div class="row"><div class="avatar">${ic('cash')}</div><div class="row-main"><div class="row-title">${esc(e.cat)}</div><div class="row-sub">${fd(e.date)}${e.note ? ', ' + esc(e.note) : ''}${e.cur === 'som' ? ', ' + esc(fxNote(e)) : ''}</div></div>
       <div class="row-amt c-pay">${fm(e.amount)}</div><button class="icon-btn" onclick="App.delExpense('${e.id}')" aria-label="O‘chirish">${ic('trash')}</button></div>`).join('')
       : emptyBox('Xarajat yo‘q', 'Transport, yuk tushirish kabi xarajatlarni kiritsangiz, sof foyda aniq chiqadi.', `<br><button class="btn btn-primary" onclick="App.expenseSheet()">Xarajat qo‘shish</button>`)}</div>`;
   return {top, body};
@@ -1615,7 +1693,7 @@ const segVal = (root, name) => { const b = $(`[data-seg="${name}"] [aria-pressed
 const methodSeg = cur => segHtml('method', Object.entries(METHODS), cur || 'naqd');
 
 /* ================= SOTUV ================= */
-const newSaleDraft = () => ({clientId:null, date:today(), items:[], discount:'', paid:'', paidTouched:false, method:'naqd', due:'', note:''});
+const newSaleDraft = () => ({clientId:null, date:today(), items:[], discount:'', paid:'', paidCur:'usd', paidTouched:false, method:'naqd', due:'', note:''});
 let SD = LSX.get('saleDraft') || newSaleDraft();
 const keepSD = () => LSX.set('saleDraft', SD);
 
@@ -1624,8 +1702,10 @@ function saleTotals(){
   const discount = Math.min(rnd(parseNum(SD.discount)), gross);
   const total = rnd(gross - discount);
   const cost = rnd(sum(SD.items, i => rnd(i.qty * i.cost)));
-  const paid = SD.paidTouched ? rnd(parseNum(SD.paid)) : total;
-  return {gross, discount, total, cost, profit: rnd(total - cost), paid, rest: rnd(total - paid)};
+  const som = SD.paidCur === 'som' && RATE() > 0;
+  const paid = !SD.paidTouched ? total : som ? toUsd(parseNum(SD.paid)) : rnd(parseNum(SD.paid));
+  const paidSom = !som ? 0 : SD.paidTouched ? rnd(parseNum(SD.paid), 0) : toSom(total);
+  return {gross, discount, total, cost, profit: rnd(total - cost), paid, rest: rnd(total - paid), payFx: som ? {cur:'som', som: paidSom, rate: RATE()} : null};
 }
 function linesHtml(kind){
   const D = kind === 'sale' ? SD : PD;
@@ -1655,28 +1735,37 @@ route('/sale', function viewSaleNew(){
     </div>
     <div class="sec"><h2>To‘lov</h2></div>
     <div class="panel pad">
-      <label class="field"><span>Hozir to‘landi</span><div class="inp-wrap"><input class="inp num" id="paidInp" data-money inputmode="decimal" oninput="SD.paid=this.value;SD.paidTouched=true;App.updSale()"><span class="suf">$</span></div></label>
+      ${curField('paidInp', 'Hozir to‘landi', 0, SD.paidCur)}
       <div class="quick"><button onclick="App.setPaid('full')">To‘liq</button><button onclick="App.setPaid('half')">Yarmi</button><button onclick="App.setPaid('zero')">Hammasi nasiyaga</button></div>
       ${methodSeg(SD.method)}
       <div id="nasiyaBox"></div>
       <label class="field"><span>Izoh</span><input class="inp" value="${esc(SD.note)}" oninput="SD.note=this.value;keepSD()" placeholder="Masalan: manzilga yetkazib berildi"></label>
     </div>
     <button class="btn btn-yellow btn-block mt" style="min-height:56px;font-size:17px" onclick="App.saveSale()">${ic('check')}Sotuvni saqlash</button>`;
-  return {top, body, after(){ bindSeg($('#view'), 'method', v => { SD.method = v; keepSD(); }); App.updSale(); }};
+  return {top, body, after(){
+    const v = $('#view');
+    bindSeg(v, 'method', m => { SD.method = m; keepSD(); });
+    const pi = $('#paidInp', v);
+    if (SD.paidTouched) pi.value = fmtInput(SD.paid, pi.dataset.cur === 'som' ? 0 : 2);
+    pi.addEventListener('input', () => { SD.paid = pi.value; SD.paidTouched = true; });
+    bindCur(v, () => { SD.paidCur = pi.dataset.cur; SD.paid = pi.value; App.updSale(); });
+    App.updSale();
+  }};
 }, 'sale');
 
 App.updSale = function(){
   const T = saleTotals(); keepSD();
   const pi = $('#paidInp');
-  if (pi && !SD.paidTouched) pi.value = T.total ? fmtInput(String(T.total), 2) : '';
+  if (pi && !SD.paidTouched){ setCur($('#view'), 'paidInp', T.total); }
   const st = $('#stot');
   if (st) st.innerHTML = `${T.discount ? `<div class="t"><span>Jami</span><span>${fm(T.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-T.discount)}</span></div>` : ''}
     <div class="t grand"><span>To‘lanadi</span><span>${fms(T.total)}</span></div>
+    ${RATE() > 0 ? `<div class="t"><span>So‘mda (kurs ${group(String(RATE()), ' ')})</span><span style="font-weight:700">${fsom(T.total)}</span></div>` : ''}
     <div class="t"><span>Tannarx</span><span>${fm(T.cost)}</span></div>
     <div class="t"><span>Foyda</span><span class="${profitCls(T.profit)}" style="font-weight:700">${fm(T.profit)}${T.cost > 0 ? ` (${fq(markup(T.cost, T.total), 1)}%)` : ''}</span></div>`;
   const nb = $('#nasiyaBox');
   if (nb){
-    if (T.rest > 0) nb.innerHTML = `<div class="note" style="background:var(--yellow-soft);color:var(--amber-ink)">Nasiyaga qoladi: <b>${fms(T.rest)}</b>${SD.clientId ? '' : '<br>Nasiya uchun mijoz tanlang.'}</div>
+    if (T.rest > 0) nb.innerHTML = `<div class="note" style="background:var(--yellow-soft);color:var(--amber-ink)">Nasiyaga qoladi: <b>${fms(T.rest)}</b>${RATE() > 0 ? ` (≈ ${fsom(T.rest)})` : ''}${SD.clientId ? '' : '<br>Nasiya uchun mijoz tanlang.'}</div>
       <label class="field"><span>To‘lov muddati</span><input class="inp" type="date" value="${SD.due}" onchange="SD.due=this.value;keepSD()"></label>
       <div class="quick">${[7, 15, 30].map(k => `<button onclick="SD.due=addDays(today(),${k});keepSD();App.updSale()">${k} kun</button>`).join('')}</div>`;
     else if (T.rest < 0) nb.innerHTML = `<div class="note">Ortiqcha ${fms(-T.rest)} ${SD.clientId ? 'mijoz avansiga yoziladi.' : '— qaytim bering yoki mijoz tanlang.'}</div>`;
@@ -1685,10 +1774,10 @@ App.updSale = function(){
 };
 App.setPaid = function(k){
   const T = saleTotals();
-  SD.paidTouched = true;
-  SD.paid = String(k === 'full' ? T.total : k === 'half' ? rnd(T.total / 2) : 0);
-  const pi = $('#paidInp'); if (pi) pi.value = fmtInput(SD.paid, 2);
-  if (k === 'full') SD.paidTouched = false;
+  SD.paidTouched = k !== 'full';
+  const usd = k === 'full' ? T.total : k === 'half' ? rnd(T.total / 2) : 0;
+  setCur($('#view'), 'paidInp', usd);
+  const pi = $('#paidInp'); if (pi){ SD.paid = pi.value || '0'; if (k === 'zero') pi.value = '0'; }
   App.updSale();
 };
 App.clearSale = async function(){
@@ -1706,7 +1795,7 @@ App.saveSale = async function(){
     for (const pid in need){ const p = P(pid); if (p && need[pid] > p.stock + 1e-9) return toast(`${p.name}: omborda ${fq(p.stock)} ${us(p.unit)} bor`, true); }
   }
   if (T.profit < 0 && !(await confirmBox('Zararga sotuv', `Bu sotuvdan ${fms(-T.profit)} zarar ko‘rasiz. Baribir saqlaysizmi?`, 'Saqlash', true))) return;
-  const sale = createSale({clientId:SD.clientId, date:SD.date, items:SD.items, discount:T.discount, paid:T.paid, method:SD.method, due:T.rest > 0 ? SD.due : '', note:SD.note});
+  const sale = createSale({clientId:SD.clientId, date:SD.date, items:SD.items, discount:T.discount, paid:T.paid, payFx:T.payFx, method:SD.method, due:T.rest > 0 ? SD.due : '', note:SD.note});
   SD = newSaleDraft(); keepSD();
   await commit(`Sotuv №${sale.no} saqlandi`);
   go('#/sale/' + sale.id);
@@ -1734,7 +1823,8 @@ App.pickClient = function(onPick){
 };
 
 /* ================= ZAVODDAN KIRIM ================= */
-const newPurDraft = sid => ({supplierId: sid || null, date: today(), items: [], paid: '', method: 'naqd', note: ''});
+const newPurDraft = sid => ({supplierId: sid || null, date: today(), items: [], paid: '', paidCur: 'usd', method: 'naqd', note: ''});
+const purPaid = () => PD.paidCur === 'som' && RATE() > 0 ? toUsd(parseNum(PD.paid)) : rnd(parseNum(PD.paid));
 let PD = LSX.get('purDraft') || newPurDraft();
 const keepPD = () => LSX.set('purDraft', PD);
 function purView(sid){
@@ -1747,29 +1837,35 @@ function purView(sid){
       <div class="row-main"><div class="row-title">${s ? esc(s.name) : 'Zavodni tanlang'}</div><div class="row-sub">${s ? 'Hozirgi qarzim: ' + fm(supplierLedger(s.id).debt) : 'Qaysi zavoddan olindi?'}</div></div>${ic('chev')}</button></div>
     <div class="sec"><h2>Olingan mahsulot</h2><label class="small muted">Sana <input type="date" value="${PD.date}" onchange="PD.date=this.value||today();keepPD()" style="border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:#fff"></label></div>
     <div class="panel" id="lines">${linesHtml('pur')}</div>
-    <div class="panel pad mt totals"><div class="t grand" style="margin:0;border:0;padding-top:0"><span>Jami</span><span id="ptot">${fms(total)}</span></div></div>
+    <div class="panel pad mt totals"><div class="t grand" style="margin:0;border:0;padding-top:0"><span>Jami</span><span id="ptot">${fms(total)}</span></div>${RATE() > 0 ? `<div class="t"><span>So‘mda</span><span>${fsom(total)}</span></div>` : ''}</div>
     <div class="sec"><h2>To‘lov</h2></div>
     <div class="panel pad">
-      <label class="field"><span>Zavodga hozir to‘ladim</span><div class="inp-wrap"><input class="inp num" data-money inputmode="decimal" value="${esc(PD.paid)}" oninput="PD.paid=this.value;keepPD();App.updPur()" placeholder="0 — hammasi qarzga"><span class="suf">$</span></div></label>
+      ${curField('purPaid', 'Zavodga hozir to‘ladim', 0, PD.paidCur)}
       <div class="quick"><button onclick="App.setPurPaid(1)">To‘liq to‘ladim</button><button onclick="App.setPurPaid(0)">Qarzga oldim</button></div>
       ${methodSeg(PD.method)}
       <div id="pdebt"></div>
       <label class="field"><span>Izoh</span><input class="inp" value="${esc(PD.note)}" oninput="PD.note=this.value;keepPD()" placeholder="Masalan: nakladnoy №"></label>
     </div>
     <button class="btn btn-primary btn-block mt" style="min-height:56px;font-size:17px" onclick="App.savePur()">${ic('check')}Kirimni saqlash</button>`;
-  return {top, body, after(){ bindSeg($('#view'), 'method', v => { PD.method = v; keepPD(); }); App.updPur(); }};
+  return {top, body, after(){
+    const v = $('#view');
+    bindSeg(v, 'method', m => { PD.method = m; keepPD(); });
+    const pi = $('#purPaid', v); if (PD.paid) pi.value = fmtInput(PD.paid, pi.dataset.cur === 'som' ? 0 : 2);
+    bindCur(v, () => { PD.paid = pi.value; PD.paidCur = pi.dataset.cur; keepPD(); App.updPur(); });
+    App.updPur();
+  }};
 }
 route('/purchase', () => purView(), 'sup');
 route('/purchase/:sid', sid => purView(sid), 'sup');
 App.updPur = function(){
-  const total = rnd(sum(PD.items, i => rnd(i.qty * i.cost))), paid = rnd(parseNum(PD.paid));
+  const total = rnd(sum(PD.items, i => rnd(i.qty * i.cost))), paid = purPaid();
   const el = $('#pdebt'); if (!el) return;
   const r = rnd(total - paid);
   el.innerHTML = r > 0 ? `<div class="note" style="background:var(--wine-soft);color:var(--wine)">Zavodga qarzim oshadi: <b>${fms(r)}</b></div>` : '';
 };
 App.setPurPaid = function(full){
   const total = sum(PD.items, i => rnd(i.qty * i.cost));
-  PD.paid = full ? String(total) : ''; keepPD(); render();
+  PD.paid = !full ? '' : PD.paidCur === 'som' && RATE() > 0 ? String(toSom(total)) : String(total).replace('.', ','); keepPD(); render();
 };
 App.pickSupplier = function(onPick){
   const debts = allSupplierDebts();
@@ -1783,7 +1879,8 @@ App.pickSupplier = function(onPick){
 App.savePur = async function(){
   if (!PD.supplierId) return toast('Zavodni tanlang', true);
   if (!PD.items.length) return toast('Kamida bitta mahsulot qo‘shing', true);
-  const pur = createPurchase({supplierId:PD.supplierId, date:PD.date, items:PD.items, paid:parseNum(PD.paid), method:PD.method, note:PD.note});
+  const pfx = PD.paidCur === 'som' && RATE() > 0 && parseNum(PD.paid) > 0 ? {cur:'som', som: rnd(parseNum(PD.paid), 0), rate: RATE()} : null;
+  const pur = createPurchase({supplierId:PD.supplierId, date:PD.date, items:PD.items, paid:purPaid(), payFx:pfx, method:PD.method, note:PD.note});
   const sid = PD.supplierId;
   PD = newPurDraft(); keepPD();
   await commit(`Kirim №${pur.no} saqlandi, omborga qo‘shildi`);
@@ -1828,7 +1925,7 @@ function qtySheet(kind, p, ex, idx){
     ${modes.length > 1 ? segHtml('mode', modes.map(m => [m.k, m.n]), mode) : ''}
     <div id="qf"></div>
     <label class="field"><span>${kind === 'sale' ? `Sotuv narxi, 1 ${U}` : `Zavod narxi, 1 ${U}`}</span><div class="inp-wrap"><input class="inp num" id="qprice" data-dec="4" inputmode="decimal" value="${inMoney(priceDefault)}"><span class="suf">$</span></div>
-      <small>${kind === 'sale' ? `Tannarx: ${fu(p.cost)} $ / ${U}` : `Oldingi tannarx: ${fu(p.cost)} $, sotuv narxi: ${fu(p.price)} $`}</small></label>
+      <small>${kind === 'sale' ? `Tannarx: ${fu(p.cost)} $ / ${U}${RATE() > 0 ? ', narx ≈ ' + fsom(priceDefault) + ' / ' + U : ''}` : `Oldingi tannarx: ${fu(p.cost)} $, sotuv narxi: ${fu(p.price)} $`}</small></label>
     ${kind === 'pur' ? `<label class="field"><span>Yangi sotuv narxi, 1 ${U} (ixtiyoriy)</span><div class="inp-wrap"><input class="inp num" id="qnp" data-dec="4" inputmode="decimal" value="${ex && ex.newPrice ? inMoney(ex.newPrice) : ''}" placeholder="${fu(p.price).replace(/\u00A0/g, ' ')}"><span class="suf">$</span></div><small>Bo‘sh qoldirsangiz, sotuv narxi o‘zgarmaydi.</small></label>` : ''}
     <div class="calc" id="qc"></div><div id="qw"></div>
     <div class="foot"><div class="btn-row">${ex ? `<button class="btn btn-danger" data-del style="flex:0 0 auto">${ic('trash')}</button>` : ''}<button class="btn ${kind === 'sale' ? 'btn-yellow' : 'btn-primary'}" data-ok>${ex ? 'Saqlash' : 'Qo‘shish'}</button></div></div>`;
@@ -1852,7 +1949,7 @@ function qtySheet(kind, p, ex, idx){
     let html;
     if (kind === 'sale'){
       const cs = rnd(r.qty * p.cost), pf = s - cs;
-      html = `<div class="formula">${esc(r.desc)}</div><div class="res">${fm(s)} <small>$</small></div>
+      html = `<div class="formula">${esc(r.desc)}</div><div class="res">${fm(s)} <small>$</small></div>${RATE() > 0 ? `<div class="formula">≈ ${fsom(s)}</div>` : ''}
         <div class="pf"><span>Tannarx ${fm(cs)}</span><span>Foyda <b class="${pf < 0 ? 'neg' : ''}">${fm(pf)}</b>${p.cost > 0 ? ` (${fq(markup(p.cost, price), 1)}%)` : ''}</span></div>
         ${mode === 'pack' ? `<div class="pf"><span>1 pochka narxi</span><span>${fm(p.packSize * price)}</span></div>` : ''}
         ${mode === 'sheet' ? `<div class="pf"><span>1 list narxi</span><span>${fm(parseNum(f.len) * p.width * price)}</span></div>` : ''}`;
@@ -2025,8 +2122,8 @@ App.quickPay = function(){
 App.paySheet = function(cid){
   const c = C(cid); const L = clientLedger(cid);
   const sh = sheet('To‘lov olish', `<div class="row" style="padding:0 0 12px;border:0"><div class="avatar">${esc(initials(c.name))}</div><div class="row-main"><div class="row-title">${esc(c.name)}</div>
-      <div class="row-sub">${L.debt > 0 ? 'Qarzi: <b class="c-recv">' + fms(L.debt) + '</b>' : 'Qarzi yo‘q'}</div></div></div>
-    <label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="pa" data-money inputmode="decimal" value="${L.debt > 0 ? fm(L.debt, ' ') : ''}"><span class="suf">$</span></div></label>
+      <div class="row-sub">${L.debt > 0 ? 'Qarzi: <b class="c-recv">' + fms(L.debt) + '</b>' + (RATE() > 0 ? ' ≈ ' + fsom(L.debt) : '') : 'Qarzi yo‘q'}</div></div></div>
+    ${curField('pa', 'Summa', L.debt > 0 ? L.debt : 0, 'usd')}
     ${L.debt > 0 ? `<div class="quick"><button data-q="1">To‘liq ${fm(L.debt)}</button><button data-q=".5">Yarmi</button></div>` : ''}
     ${methodSeg('naqd')}
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="pd" value="${today()}"></label>
@@ -2035,15 +2132,15 @@ App.paySheet = function(cid){
     ${c.phone ? `<label class="switch"><span>Mijozga SMS yuborish</span><input type="checkbox" id="psms" checked></label>` : ''}
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>${ic('check')}To‘lovni saqlash</button></div>`, {focus:'#pa'});
   bindInputs(sh.el);
-  const rest = () => { const a = rnd(nval('#pa', sh.el)), r = rnd(L.debt - a); $('#prest', sh.el).innerHTML = a > 0 ? `To‘lovdan keyin: ${r > 0 ? 'qarz <b>' + fms(r) + '</b>' : r < 0 ? 'avans <b>' + fms(-r) + '</b>' : '<b>qarz to‘liq yopiladi</b>'}` : ''; };
-  $('#pa', sh.el).addEventListener('input', rest); rest();
-  $$('[data-q]', sh.el).forEach(b => b.onclick = () => { $('#pa', sh.el).value = fmtInput(String(rnd(L.debt * Number(b.dataset.q))), 2); rest(); });
+  const rest = () => { const a = readCur(sh.el, 'pa').usd, r = rnd(L.debt - a); $('#prest', sh.el).innerHTML = a > 0 ? `To‘lovdan keyin: ${r > 0 ? 'qarz <b>' + fms(r) + '</b>' : r < 0 ? 'avans <b>' + fms(-r) + '</b>' : '<b>qarz to‘liq yopiladi</b>'}` : ''; };
+  bindCur(sh.el, rest); rest();
+  $$('[data-q]', sh.el).forEach(b => b.onclick = () => { setCur(sh.el, 'pa', rnd(L.debt * Number(b.dataset.q))); rest(); });
   $('[data-ok]', sh.el).onclick = async () => {
-    const a = rnd(nval('#pa', sh.el)); if (a <= 0) return toast('Summani kiriting', true);
-    const p = addPayment(cid, a, segVal(sh.el, 'method'), val('#pd', sh.el) || today(), val('#pn', sh.el).trim());
+    const {usd: a, fx} = readCur(sh.el, 'pa'); if (a <= 0) return toast('Summani kiriting', true);
+    const p = addPayment(cid, a, segVal(sh.el, 'method'), val('#pd', sh.el) || today(), val('#pn', sh.el).trim(), fx);
     const wantSms = $('#psms', sh.el) && $('#psms', sh.el).checked;
     sh.close(); await commit('To‘lov saqlandi'); render();
-    if (wantSms){ const d = clientLedger(cid).debt; smsPreview(c, smsText(DB.settings.sms.pay, {ism:c.name, summa:smsMoney(p.amount), jami_qarz:smsMoney(Math.max(0, d))})); }
+    if (wantSms){ const d = clientLedger(cid).debt; smsPreview(c, smsText(DB.settings.sms.pay, {ism:c.name, ...smsFx('summa', p.amount), ...smsFx('jami_qarz', Math.max(0, d))})); }
   };
 };
 App.delPayment = async function(id){
@@ -2054,16 +2151,16 @@ App.supPaySheet = function(sid){
   if (!sid){ if (!DB.suppliers.length) return App.supplierSheet(); return App.pickSupplier(id => App.supPaySheet(id)); }
   const s = S(sid); const L = supplierLedger(sid);
   const sh = sheet('Zavodga to‘lash', `<div class="row" style="padding:0 0 12px;border:0"><div class="avatar" style="background:var(--graphite);color:#fff">${ic('factory')}</div><div class="row-main"><div class="row-title">${esc(s.name)}</div>
-      <div class="row-sub">${L.debt > 0 ? 'Qarzim: <b class="c-pay">' + fms(L.debt) + '</b>' : 'Qarzim yo‘q'}</div></div></div>
-    <label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="sa" data-money inputmode="decimal" value="${L.debt > 0 ? fm(L.debt, ' ') : ''}"><span class="suf">$</span></div></label>
+      <div class="row-sub">${L.debt > 0 ? 'Qarzim: <b class="c-pay">' + fms(L.debt) + '</b>' + (RATE() > 0 ? ' ≈ ' + fsom(L.debt) : '') : 'Qarzim yo‘q'}</div></div></div>
+    ${curField('sa', 'Summa', L.debt > 0 ? L.debt : 0, 'usd')}
     ${methodSeg('naqd')}
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="sd" value="${today()}"></label>
       <label class="field"><span>Izoh</span><input class="inp" id="sn" placeholder="ixtiyoriy"></label></div>
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>${ic('check')}To‘lovni saqlash</button></div>`, {focus:'#sa'});
-  bindInputs(sh.el);
+  bindInputs(sh.el); bindCur(sh.el);
   $('[data-ok]', sh.el).onclick = async () => {
-    const a = rnd(nval('#sa', sh.el)); if (a <= 0) return toast('Summani kiriting', true);
-    DB.supPayments.push({id: uid(), date: val('#sd', sh.el) || today(), ts: Date.now(), supplierId: sid, amount: a, method: segVal(sh.el, 'method'), note: val('#sn', sh.el).trim()});
+    const {usd: a, fx} = readCur(sh.el, 'sa'); if (a <= 0) return toast('Summani kiriting', true);
+    DB.supPayments.push({id: uid(), date: val('#sd', sh.el) || today(), ts: Date.now(), supplierId: sid, amount: a, method: segVal(sh.el, 'method'), note: val('#sn', sh.el).trim(), ...fxOf(fx)});
     sh.close(); await commit('Zavodga to‘lov saqlandi'); render();
   };
 };
@@ -2084,15 +2181,15 @@ App.delPurchase = async function(id){
 
 /* ================= XARAJAT ================= */
 App.expenseSheet = function(){
-  const sh = sheet('Xarajat', `<label class="field"><span>Summa</span><div class="inp-wrap"><input class="inp num" id="ea" data-money inputmode="decimal"><span class="suf">$</span></div></label>
+  const sh = sheet('Xarajat', `${curField('ea', 'Summa', 0, RATE() > 0 ? 'som' : 'usd')}
     <label class="field"><span>Turi</span><select class="inp" id="ec">${EXP_CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="ed" value="${today()}"></label>
       <label class="field"><span>Izoh</span><input class="inp" id="en" placeholder="ixtiyoriy"></label></div>
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>Saqlash</button></div>`, {focus:'#ea'});
-  bindInputs(sh.el);
+  bindInputs(sh.el); bindCur(sh.el);
   $('[data-ok]', sh.el).onclick = async () => {
-    const a = rnd(nval('#ea', sh.el)); if (a <= 0) return toast('Summani kiriting', true);
-    DB.expenses.push({id: uid(), date: val('#ed', sh.el) || today(), ts: Date.now(), cat: val('#ec', sh.el), amount: a, note: val('#en', sh.el).trim()});
+    const {usd: a, fx} = readCur(sh.el, 'ea'); if (a <= 0) return toast('Summani kiriting', true);
+    DB.expenses.push({id: uid(), date: val('#ed', sh.el) || today(), ts: Date.now(), cat: val('#ec', sh.el), amount: a, note: val('#en', sh.el).trim(), ...fxOf(fx)});
     sh.close(); await commit('Xarajat saqlandi'); render();
   };
 };
@@ -2117,13 +2214,13 @@ App.smsSale = function(id){
   const s = DB.sales.find(x => x.id === id); const c = s && C(s.clientId);
   if (!c || !c.phone) return toast('Mijozning telefoni yo‘q', true);
   const d = clientLedger(c.id).debt;
-  smsPreview(c, smsText(DB.settings.sms.sale, {ism:c.name, summa:smsMoney(s.total), tolandi:smsMoney(s.paid), qarz:smsMoney(Math.max(0, s.total - s.paid)), jami_qarz:smsMoney(Math.max(0, d)), muddat: s.due ? fd(s.due) : '', sana: fd(s.date)}));
+  smsPreview(c, smsText(DB.settings.sms.sale, {ism:c.name, ...smsFx('summa', s.total), ...smsFx('tolandi', s.paid), ...smsFx('qarz', Math.max(0, s.total - s.paid)), ...smsFx('jami_qarz', Math.max(0, d)), muddat: s.due ? fd(s.due) : '', sana: fd(s.date)}));
 };
 App.smsDebt = function(cid){
   const c = C(cid); if (!c || !c.phone) return toast('Mijozning telefoni yo‘q', true);
   const L = clientLedger(cid);
   const dues = L.sales.filter(s => L.rem[s.id] > 0 && s.due).map(s => s.due).sort();
-  smsPreview(c, smsText(DB.settings.sms.debt, {ism:c.name, jami_qarz:smsMoney(Math.max(0, L.debt)), muddat: dues[0] ? fd(dues[0]) : ''}));
+  smsPreview(c, smsText(DB.settings.sms.debt, {ism:c.name, ...smsFx('jami_qarz', Math.max(0, L.debt)), muddat: dues[0] ? fd(dues[0]) : ''}));
 };
 async function shareText(title, text){
   try { if (navigator.share){ await navigator.share({title, text}); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
@@ -2137,9 +2234,9 @@ App.shareSale = function(id){
   let t = `${DB.settings.shop || 'TUNIKA'}${DB.settings.phone ? ' ' + fPhone(DB.settings.phone) : ''}\nChek №${s.no}, ${fd(s.date)} ${ftime(s.ts)}\n${c ? 'Mijoz: ' + c.name + '\n' : ''}\n`;
   s.items.forEach((it, i) => { t += `${i + 1}) ${it.name}\n   ${it.desc}\n   ${fq(it.qty)} ${us(it.unit)} × ${fu(it.price)} = ${fm(it.sum)}\n`; });
   if (s.discount) t += `\nJami: ${fm(s.gross)}\nChegirma: ${fm(s.discount)}`;
-  t += `\nTo‘lanadi: ${fms(s.total)}\nTo‘landi: ${fm(s.paid)}`;
+  t += `\nTo‘lanadi: ${fms(s.total)}${(s.rate || RATE()) > 0 ? ' (' + fsom(s.total, s.rate || RATE()) + ')' : ''}\nTo‘landi: ${fm(s.paid)}`;
   if (L && L.rem[s.id] > 0) t += `\nShu chekdan qarz: ${fm(L.rem[s.id])}`;
-  if (L) t += `\nUmumiy qarz: ${fm(L.debt)}`;
+  if (L) t += `\nUmumiy qarz: ${fms(L.debt)}${RATE() > 0 ? ' (' + fsom(L.debt) + ')' : ''}`;
   shareText(`Chek №${s.no}`, plain(t));
 };
 App.shareClientAkt = function(cid){
@@ -2174,12 +2271,19 @@ route('/settings', function viewSettings(){
       <label class="field" style="margin:0"><span>Telefoningiz</span><input class="inp num" type="tel" inputmode="tel" value="${esc(fPhone(st.phone))}" placeholder="+998 90 123 45 67" onchange="DB.settings.phone=normPhone(this.value);commit('Saqlandi')"></label>
     </div>
 
+    <div class="sec"><h2>Dollar kursi</h2></div>
+    <div class="panel pad">
+      <p class="small muted" style="margin-top:0">Hamma hisob dollarda yuritiladi. Kurs faqat so‘mdagi qiymatni ko‘rsatish va so‘mda olingan to‘lovni dollarga o‘tkazish uchun kerak. Har bir sotuv va to‘lov o‘sha paytdagi kurs bilan saqlanadi.</p>
+      <button class="btn btn-block" onclick="App.rateSheet()">${RATE() > 0 ? `1 $ = ${group(String(RATE()), '\u00A0')} so‘m — o‘zgartirish` : 'Kursni kiritish'}</button>
+      ${st.rateTs ? `<p class="small muted" style="margin-bottom:0">Oxirgi o‘zgarish: ${fd(dstr(new Date(st.rateTs)))} ${ftime(st.rateTs)}</p>` : ''}
+    </div>
+
     <div class="sec"><h2>Server</h2></div>
     <div class="panel pad" id="syncBox">${Sync.settingsHtml()}</div>
 
     <div class="sec"><h2>SMS matnlari</h2><button class="link" onclick="App.resetSms()">Asliga qaytarish</button></div>
     <div class="panel pad">
-      <p class="small muted" style="margin-top:0">O‘rniga qo‘yiladi: {ism} {summa} {tolandi} {qarz} {jami_qarz} {muddat} {sana} {dokon} {tel}</p>
+      <p class="small muted" style="margin-top:0">O‘rniga qo‘yiladi: {ism} {summa} {tolandi} {qarz} {jami_qarz} {muddat} {sana} {dokon} {tel} {kurs}. So‘mdagisi: {summa_som} {tolandi_som} {qarz_som} {jami_qarz_som}</p>
       <label class="field"><span>Sotuvdan keyin</span><textarea class="inp" rows="3" onchange="DB.settings.sms.sale=this.value;commit('Saqlandi')">${esc(st.sms.sale)}</textarea></label>
       <label class="field"><span>Qarz eslatmasi</span><textarea class="inp" rows="3" onchange="DB.settings.sms.debt=this.value;commit('Saqlandi')">${esc(st.sms.debt)}</textarea></label>
       <label class="field" style="margin:0"><span>To‘lov qabul qilinganda</span><textarea class="inp" rows="3" onchange="DB.settings.sms.pay=this.value;commit('Saqlandi')">${esc(st.sms.pay)}</textarea></label>
@@ -2220,6 +2324,25 @@ route('/settings', function viewSettings(){
   }};
 }, 'more');
 
+App.rateSheet = function(){
+  const st = DB.settings, hist = (st.rateHist || []).slice(-6).reverse();
+  const sh = sheet('Dollar kursi', `<label class="field"><span>1 $ necha so‘m</span><div class="inp-wrap"><input class="inp num" id="rt" data-dec="2" inputmode="decimal" value="${RATE() ? fmtInput(String(RATE()).replace('.', ','), 2) : ''}" placeholder="12 850"><span class="suf">so‘m</span></div>
+      <small>Kursni o‘zingiz kiritasiz: bozordagi yoki zavod bilan kelishilgan kurs.</small></label>
+    <div id="rtx" class="small muted" style="margin-bottom:10px"></div>
+    ${hist.length ? `<div class="small muted">Oldingi kurslar: ${hist.map(h => `${fd(h.d)} — ${group(String(h.r), ' ')}`).join('; ')}</div>` : ''}
+    <div class="foot"><button class="btn btn-primary btn-block" data-ok>Saqlash</button></div>`, {focus:'#rt'});
+  bindInputs(sh.el);
+  const ex = () => { const r = nval('#rt', sh.el); $('#rtx', sh.el).textContent = r > 0 ? `Masalan: 100 $ = ${group(String(rnd(100 * r, 0)), ' ')} so‘m; 1 000 000 so‘m = ${fm(rnd(1e6 / r))} $` : ''; };
+  $('#rt', sh.el).addEventListener('input', ex); ex();
+  $('[data-ok]', sh.el).onclick = async () => {
+    const r = rnd(nval('#rt', sh.el), 2);
+    if (!(r > 0)) return toast('Kursni kiriting', true);
+    if (r < 1000 || r > 100000){ if (!(await confirmBox('Kurs to‘g‘rimi?', `1 $ = ${group(String(r), ' ')} so‘m. Odatda kurs 10 000 — 15 000 atrofida bo‘ladi.`, 'Ha, to‘g‘ri'))) return; }
+    DB.settings.rate = r; DB.settings.rateTs = Date.now();
+    DB.settings.rateHist = [...(DB.settings.rateHist || []), {d: today(), r}].slice(-60);
+    sh.close(); await commit('Kurs saqlandi: 1 $ = ' + group(String(r), '\u00A0') + '\u00A0so‘m'); render();
+  };
+};
 App.resetSms = async function(){ DB.settings.sms = {...DEFAULT_SMS}; await commit('SMS matnlari tiklandi'); render(); };
 App.install = async function(){ const e = window._installEvt; if (!e) return; e.prompt(); await e.userChoice.catch(() => {}); window._installEvt = null; render(); };
 
@@ -2306,7 +2429,7 @@ App.importBackup = async function(file){
 App.wipe = async function(){
   if (!(await confirmBox('Hammasini o‘chirish', `Mahsulotlar, mijozlar, sotuvlar, qarzlar — hammasi o‘chadi${Sync.signedIn() ? ', <b>serverdagi nusxa ham</b>' : ''}. Avval zaxira oling!`, 'Davom etish', true))) return;
   if (!(await confirmBox('Aniqmi?', 'Bu amalni qaytarib bo‘lmaydi.', 'Ha, o‘chirilsin', true))) return;
-  const keep = {shop: DB.settings.shop, phone: DB.settings.phone, sms: DB.settings.sms, pinHash: DB.settings.pinHash};
+  const keep = {shop: DB.settings.shop, phone: DB.settings.phone, sms: DB.settings.sms, pinHash: DB.settings.pinHash, pinLen: DB.settings.pinLen, rate: DB.settings.rate, rateTs: DB.settings.rateTs, rateHist: DB.settings.rateHist};
   DB = freshDB(); Object.assign(DB.settings, keep);
   SD = newSaleDraft(); keepSD(); PD = newPurDraft(); keepPD();
   await commit('Ma’lumotlar o‘chirildi'); go('#/');
@@ -2317,6 +2440,7 @@ App.loadDemo = async function(){
   if (DB.products.length || DB.sales.length) return toast('Namuna faqat bo‘sh ilovaga yuklanadi', true);
   if (Sync.signedIn() && !(await confirmBox('Namuna ma’lumot', 'Namuna serverga ham yoziladi. Keyin “Hamma ma’lumotni o‘chirish” bilan tozalaysiz.', 'Yuklash'))) return;
   const t = today(), d = k => addDays(t, -k);
+  if (!RATE()){ DB.settings.rate = 12850; DB.settings.rateTs = Date.now(); DB.settings.rateHist = [{d: t, r: 12850}]; }
   const mk = (o) => { const id = uid(); DB.products.push({id, created:d(30), stock:0, archived:false, minStock:0, thick:0, width:0, packSize:0, ral:'', ...o}); return id; };
   const p1 = mk({name:'Profnastil S-8 0,40 mm', cat:'Profnastil', unit:'m2', width:1.15, cost:4.2, price:4.9, ral:'3005', thick:0.4, minStock:80});
   const p2 = mk({name:'Profnastil NS-35 0,45 mm', cat:'Profnastil', unit:'m2', width:1.0, cost:4.7, price:5.4, ral:'ZN', thick:0.45});
@@ -2349,7 +2473,7 @@ App.loadDemo = async function(){
   sale(cl[0], d(3), [[p1, 'sheet', {count:'18', len:'4.2'}], [p6, 'direct', {qty:'5'}]], 0, addDays(t, 10));
   sale(null, d(1), [[p4, 'piece', {count:'15', len:'3'}]], 1);
   sale(cl[2], t, [[p3, 'sheet', {count:'12', len:'4'}], [p7, 'direct', {qty:'120'}]], 0.5, addDays(t, 7));
-  addPayment(cl[1], 160, 'naqd', d(6), '');
+  addPayment(cl[1], toUsd(2000000), 'naqd', d(6), '', {cur:'som', som:2000000, rate:RATE()});
   addPayment(cl[2], 240, 'karta', d(2), '');
   DB.supPayments.push({id:uid(), date:d(8), ts:Date.now(), supplierId:s2, amount:240, method:'otkazma', note:''});
   DB.expenses.push({id:uid(), date:d(14), ts:Date.now(), cat:'Transport', amount:28, note:'Zavoddan olib kelish'},
@@ -2405,7 +2529,7 @@ const Sync = {
     if (!this.enabled()) return;
     if (!this.meta.uid) this.track(true);   // hali login yo‘q: navbatni tayyorlab qo‘yamiz
     if (this.meta.uid) this.connect().catch(() => {});
-    window.addEventListener('online', () => { this.connect().catch(() => {}); this.schedule(300); this.paint(); });
+    window.addEventListener('online', () => { if (this.meta.uid) this.connect().catch(() => {}); this.schedule(300); this.paint(); });
     window.addEventListener('offline', () => this.paint());
     setInterval(() => { if (this.pendingCount()) this.schedule(0); }, 60e3);
   },
