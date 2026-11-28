@@ -1,0 +1,170 @@
+"""Tunika Hisob — avtomatik sinov: hisob-kitob aniqligi + sahifalar xatosiz ochilishi + skrinshotlar."""
+import subprocess, time, sys, os, json
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DIST = os.path.join(ROOT, 'dist'); SHOTS = os.path.join(ROOT, 'shots'); os.makedirs(SHOTS, exist_ok=True)
+srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1'], cwd=DIST, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+errors, fails = [], []
+def check(name, cond, info=''):
+    (print('  ok ', name) if cond else (fails.append(name), print('  FAIL', name, info)))
+
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='uz-UZ')
+        pg = ctx.new_page()
+        pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+        pg.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+        pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(800)
+        pg.screenshot(path=f'{SHOTS}/01_empty.png')
+
+        print('== Yaxlitlash va formatlash')
+        r = pg.evaluate('''() => ({
+          a: rnd(1.005, 2), b: rnd(-2.5), c: rnd(51.74999999999999, 3), d: fm(4398750), e: fq(51.75), f: parseNum('1 250 000,5'),
+          g: calcQty({unit:'m2', width:1.15, packSize:0}, 'sheet', {count:'10', len:'4,5'}).qty,
+          h: calcQty({unit:'m', packSize:36}, 'pack', {packs:'3'}).qty,
+          i: calcQty({unit:'m', packSize:36}, 'piece', {count:'15', len:'3'}).qty,
+          j: normPhone('90 123 45 67'), k: normPhone('+998 (90) 123-45-67'), l: markup(52000, 60000),
+          m: smsText("{dokon}: Hurmatli {ism}, qarz {jami_qarz} so‘m", {ism:'Akmal', jami_qarz: smsMoney(1250000)}),
+        })''')
+        check('rnd(1.005,2)=1.01', r['a'] == 1.01, r['a'])
+        check('rnd(-2.5)=-3 (noldan uzoqqa)', r['b'] == -3, r['b'])
+        check('51.749999..→51.75', r['c'] == 51.75, r['c'])
+        check('fm guruhlash', r['d'] == '4 398 750', repr(r['d']))
+        check('fq vergul', r['e'] == '51,75', r['e'])
+        check('parseNum', r['f'] == 1250000.5, r['f'])
+        check('10 list × 4,5 m × 1,15 = 51,75 m²', r['g'] == 51.75, r['g'])
+        check('3 pochka × 36 m = 108 m', r['h'] == 108, r['h'])
+        check('15 dona × 3 m = 45 m', r['i'] == 45, r['i'])
+        check('telefon 9 xonali', r['j'] == '+998901234567', r['j'])
+        check('telefon formatli', r['k'] == '+998901234567', r['k'])
+        check('ustama 15,4%', r['l'] == 15.4, r['l'])
+        check('SMS: lotin apostrof, oddiy bo‘sh joy', r['m'] == "Tunika: Hurmatli Akmal, qarz 1 250 000 so'm", r['m'])
+
+        print('== Sotuv / nasiya / zavod hisobi')
+        r = pg.evaluate('''async () => {
+          DB = freshDB();
+          DB.products.push({id:'p1', name:'S-8', unit:'m2', width:1.15, packSize:0, cost:52000, price:60000, stock:0, minStock:0});
+          DB.products.push({id:'p2', name:'CD', unit:'m', width:0, packSize:36, cost:6500, price:7800, stock:0, minStock:0});
+          DB.suppliers.push({id:'s1', name:'Zavod', openingDebt:1000000});
+          DB.clients.push({id:'c1', name:'Akmal', phone:'+998900000001', openingDebt:500000});
+          const L = (pid, mode, f) => { const p = P(pid); const r = calcQty(p, mode, f); return {pid, name:p.name, unit:p.unit, mode, f, qty:r.qty, desc:r.desc}; };
+          // Kirim 1: 100 m² × 52 000, 2 mln to'landi
+          createPurchase({supplierId:'s1', date:'2026-11-01', items:[{...L('p1','direct',{qty:'100'}), cost:52000}], paid:2000000});
+          // Kirim 2: 100 m² × 54 000 → o'rtacha 53 000
+          createPurchase({supplierId:'s1', date:'2026-11-02', items:[{...L('p1','direct',{qty:'100'}), cost:54000}], paid:0});
+          createPurchase({supplierId:'s1', date:'2026-11-02', items:[{...L('p2','pack',{packs:'10'}), cost:6500}], paid:0});
+          const avgCost = P('p1').cost, stock1 = P('p1').stock, stock2 = P('p2').stock;
+          // Sotuv: 10 list × 4,5 m (51,75 m²) × 60 000 + 2 pochka CD (72 m) × 7800, chegirma 5 000, 1 mln to'landi
+          const s = createSale({clientId:'c1', date:'2026-11-03', items:[{...L('p1','sheet',{count:'10',len:'4,5'}), price:60000, cost:P('p1').cost}, {...L('p2','pack',{packs:'2'}), price:7800, cost:P('p2').cost}], discount:5000, paid:1000000, method:'naqd', due:'2026-11-10'});
+          addPayment('c1', 300000, 'karta', '2026-11-05', '');
+          DB.supPayments.push({id:'sp1', date:'2026-11-05', ts:1, supplierId:'s1', amount:5000000, method:'naqd'});
+          DB.expenses.push({id:'e1', date:'2026-11-03', ts:1, cat:'Transport', amount:100000});
+          const cl = clientLedger('c1'), sl = supplierLedger('s1'), R = report('2026-11-01','2026-11-30');
+          const out = {avgCost, stock1, stock2, after1: P('p1').stock, after2: P('p2').stock, s, debt: cl.debt, rem: cl.rem[s.id], openRem: cl.openRem,
+            supDebt: sl.debt, R: {revenue:R.revenue, cost:R.cost, profit:R.profit, net:R.net, vol:R.vol, received:R.received}};
+          deleteSale(s.id);
+          out.afterDel = {st1: P('p1').stock, st2: P('p2').stock, debt: clientLedger('c1').debt, pays: DB.payments.length};
+          return out;
+        }''')
+        s = r['s']
+        check('o‘rtacha tannarx 53 000', r['avgCost'] == 53000, r['avgCost'])
+        check('kirimdan qoldiq 200 m²', r['stock1'] == 200, r['stock1'])
+        check('10 pochka CD = 360 m', r['stock2'] == 360, r['stock2'])
+        # 51.75*60000 = 3 105 000; 72*7800 = 561 600; gross 3 666 600; -5000 = 3 661 600
+        check('sotuv jami 3 666 600', s['gross'] == 3666600, s['gross'])
+        check('chegirmadan keyin 3 661 600', s['total'] == 3661600, s['total'])
+        # tannarx: 51.75*53000 = 2 742 750; 72*6500 = 468 000 → 3 210 750
+        check('tannarx 3 210 750', s['costTotal'] == 3210750, s['costTotal'])
+        check('foyda 450 850', s['profit'] == 450850, s['profit'])
+        check('ombor: 200-51,75=148,25', r['after1'] == 148.25, r['after1'])
+        check('ombor: 360-72=288 m', r['after2'] == 288, r['after2'])
+        # mijoz: eski 500 000 + 3 661 600 - 1 000 000 - 300 000 = 2 861 600
+        check('mijoz qarzi 2 861 600', r['debt'] == 2861600, r['debt'])
+        check('FIFO: eski qarz yopildi', r['openRem'] == 0, r['openRem'])
+        check('FIFO: chek qoldig‘i 2 861 600', r['rem'] == 2861600, r['rem'])
+        # zavod: 1 000 000 + 5 200 000 + 5 400 000 + 2 340 000 - 2 000 000 - 5 000 000 = 6 940 000
+        check('zavodga qarz 6 940 000', r['supDebt'] == 6940000, r['supDebt'])
+        check('hisobot savdo', r['R']['revenue'] == 3661600, r['R'])
+        check('hisobot sof foyda 350 850', r['R']['net'] == 350850, r['R']['net'])
+        check('hajm m² 51,75 / m 72', r['R']['vol']['m2'] == 51.75 and r['R']['vol']['m'] == 72, r['R']['vol'])
+        check('tushum 1 300 000', r['R']['received'] == 1300000, r['R']['received'])
+        check('o‘chirish: ombor qaytdi', r['afterDel']['st1'] == 200 and r['afterDel']['st2'] == 360, r['afterDel'])
+        check('o‘chirish: qarz qaytdi', r['afterDel']['debt'] == 500000 - 300000, r['afterDel'])
+
+        print('== Sahifalar (namuna ma’lumot bilan)')
+        pg.evaluate('async () => { DB = freshDB(); await save(); }')
+        pg.evaluate('App.loadDemo()'); pg.wait_for_timeout(900)
+        pg.screenshot(path=f'{SHOTS}/02_home.png', full_page=True)
+        n_err0 = len(errors)
+        routes = ['#/clients', '#/debts', '#/suppliers', '#/products', '#/sales', '#/reports', '#/expenses', '#/settings', '#/more', '#/sale', '#/purchase']
+        for i, h in enumerate(routes):
+            pg.evaluate(f"location.hash='{h}'"); pg.wait_for_timeout(350)
+            txt = pg.inner_text('#view')
+            check(f'{h} ochildi', 'Sahifani ochishda xato' not in txt and len(txt) > 20, txt[:120])
+            pg.screenshot(path=f'{SHOTS}/r{i:02d}_{h[2:] or "home"}.png', full_page=True)
+        ids = pg.evaluate('() => ({c: DB.clients[1].id, s: DB.suppliers[0].id, p: DB.products[0].id, sale: DB.sales.find(s=>s.discount===0 && s.clientId).id, pur: DB.purchases[0].id})')
+        for name, h in [('client', f"#/client/{ids['c']}"), ('supplier', f"#/supplier/{ids['s']}"), ('product', f"#/product/{ids['p']}"), ('receipt', f"#/sale/{ids['sale']}"), ('purview', f"#/purchase-view/{ids['pur']}")]:
+            pg.evaluate(f"location.hash='{h}'"); pg.wait_for_timeout(350)
+            txt = pg.inner_text('#view')
+            check(f'{name} ochildi', 'Sahifani ochishda xato' not in txt and len(txt) > 20, txt[:120])
+            pg.screenshot(path=f'{SHOTS}/d_{name}.png', full_page=True)
+
+        print('== Sotuv oqimi (UI orqali)')
+        pg.evaluate("location.hash='#/sale'"); pg.wait_for_timeout(300)
+        pg.click('text=Mijoz tanlang'); pg.wait_for_timeout(350)
+        pg.click('.sheet.show #clist .row >> nth=0'); pg.wait_for_timeout(350)
+        pg.click('text=Mahsulot qo‘shish'); pg.wait_for_timeout(350)
+        pg.click('.sheet.show #plist .row:has-text("S-8")'); pg.wait_for_timeout(450)
+        pg.fill('.sheet.show [data-k="count"]', '12'); pg.fill('.sheet.show [data-k="len"]', '5'); pg.wait_for_timeout(150)
+        pg.screenshot(path=f'{SHOTS}/f_qty.png')
+        calc = pg.inner_text('.sheet.show #qc')
+        check('jonli hisob: 12×5×1,15=69 m²', '69 m²' in calc, calc)
+        pg.click('.sheet.show [data-ok]'); pg.wait_for_timeout(400)
+        pg.click('text=Hammasi nasiyaga'); pg.wait_for_timeout(200)
+        pg.screenshot(path=f'{SHOTS}/f_sale.png', full_page=True)
+        before = pg.evaluate('DB.sales.length')
+        pg.click('text=Sotuvni saqlash'); pg.wait_for_timeout(900)
+        after = pg.evaluate('DB.sales.length')
+        check('sotuv saqlandi', after == before + 1, (before, after))
+        pg.screenshot(path=f'{SHOTS}/f_receipt_sms.png')
+        sms_href = pg.get_attribute('.sheet.show #smsgo', 'href') if pg.query_selector('.sheet.show #smsgo') else ''
+        check('SMS havolasi sms: bilan', sms_href.startswith('sms:+998'), sms_href[:60])
+
+        print('== Saqlanish (qayta ochish)')
+        cnt = pg.evaluate('DB.sales.length')
+        pg.reload(); pg.wait_for_timeout(900)
+        check('qayta ochilganda ma’lumot joyida', pg.evaluate('DB.sales.length') == cnt)
+
+        print('== PIN')
+        pg.evaluate("async () => { DB.settings.pinHash = await hashPin('2580'); DB.settings.pinLen = 4; await save(); }")
+        pg.reload(); pg.wait_for_timeout(700)
+        check('lock ekrani', pg.query_selector('.lock') is not None)
+        pg.screenshot(path=f'{SHOTS}/g_lock.png')
+        for k in '1111': pg.click(f'.lock [data-k="{k}"]')
+        pg.wait_for_timeout(300); check('noto‘g‘ri PIN qabul qilinmadi', pg.query_selector('.lock') is not None)
+        for k in '2580': pg.click(f'.lock [data-k="{k}"]')
+        pg.wait_for_timeout(300); check('to‘g‘ri PIN ochdi', pg.query_selector('.lock') is None)
+
+        print('== Oflayn')
+        pg.wait_for_timeout(1500)
+        ctx.set_offline(True)
+        pg.reload(); pg.wait_for_timeout(1200)
+        check('internetsiz ochildi (service worker)', pg.query_selector('.tabbar') is not None)
+        ctx.set_offline(False)
+
+        print('== Desktop')
+        pg2 = b.new_page(viewport={'width': 1280, 'height': 860})
+        pg2.goto('http://localhost:8765/index.html#/reports'); pg2.wait_for_timeout(900)
+        if pg2.query_selector('.lock'):
+            for k in '2580': pg2.click(f'.lock [data-k="{k}"]')
+            pg2.wait_for_timeout(300)
+        pg2.screenshot(path=f'{SHOTS}/z_desktop_reports.png')
+        b.close()
+finally:
+    srv.terminate()
+
+print('\nConsole xatolar:', errors or 'yo‘q')
+print('NATIJA:', 'HAMMASI OK' if not fails and not errors else f'{len(fails)} ta xato')

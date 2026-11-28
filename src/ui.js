@@ -1,0 +1,160 @@
+/* ==========================================================
+   UI: qobiq, ikonlar, oynalar, router
+   ========================================================== */
+const ICONS = {
+  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .6 3.2 2.4 3.6 5.2"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  factory:'<path d="M3 21V10l5 3v-3l5 3v-3l5 3V4h3v17z"/><path d="M7 17h2M12 17h2M17 17h1"/>',
+  menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  box:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  chart:'<path d="M3 21h18"/><path d="M6 17v-6M11 17V5M16 17v-9M21 17v-3"/>',
+  wallet:'<path d="M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7l12-4v4"/><circle cx="16.5" cy="14" r="1.2"/>',
+  receipt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9v.01M18 15v.01"/>',
+  gear:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  sms:'<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
+  share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  back:'<path d="M15 5l-7 7 7 7"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  print:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M6 14h12v7H6z"/>',
+  download:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+  upload:'<path d="M12 17V5M7 10l5-5 5 5M4 21h16"/>',
+  check:'<path d="M5 12l5 5 9-10"/>',
+  truck:'<path d="M2 6h11v10H2zM13 9h5l3 3v4h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  coin:'<circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M14.8 9.2c-.3-1-1.4-1.7-2.8-1.7-1.6 0-2.7.8-2.7 2s1.2 1.7 2.7 2 2.8.8 2.8 2.1-1.2 2-2.8 2c-1.4 0-2.6-.7-2.9-1.8"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+  chev:'<path d="M9 5l7 7-7 7"/>',
+  layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  cloud:'<path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.4 9.2 4.5 4.5 0 0 0 7 18z"/>',
+};
+const ic = (n, cls='') => `<svg class="${cls}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
+
+/* ---------- Toast ---------- */
+let toastT;
+function toast(msg, err=false){
+  const t = $('#toast'); if (!t) return;
+  t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toastT); toastT = setTimeout(() => t.className = 'toast' + (err ? ' err' : ''), err ? 3800 : 2200);
+}
+
+/* ---------- Sheet (pastdan chiquvchi oyna) ---------- */
+const sheets = [];
+function sheet(title, html, opts={}){
+  const bd = document.createElement('div'); bd.className = 'backdrop';
+  const sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role','dialog'); sh.setAttribute('aria-modal','true');
+  sh.innerHTML = `<div class="grab"></div><div class="sheet-h"><h3>${esc(title)}</h3><button class="icon-btn" aria-label="Yopish" data-close>${ic('x')}</button></div><div class="sheet-b">${html}</div>`;
+  document.body.append(bd, sh);
+  const obj = {el: sh, bd, close(){ closeSheet(obj); }, onClose: opts.onClose};
+  sheets.push(obj);
+  bd.onclick = () => obj.close();
+  sh.querySelector('[data-close]').onclick = () => obj.close();
+  requestAnimationFrame(() => { bd.classList.add('show'); sh.classList.add('show'); });
+  if (opts.focus){ setTimeout(() => { const f = sh.querySelector(opts.focus); if (f) f.focus(); }, 240); }
+  return obj;
+}
+function closeSheet(obj){
+  const i = sheets.indexOf(obj); if (i < 0) return;
+  sheets.splice(i, 1);
+  obj.el.classList.remove('show'); obj.bd.classList.remove('show');
+  setTimeout(() => { obj.el.remove(); obj.bd.remove(); }, 230);
+  if (obj.onClose) obj.onClose();
+}
+function closeAllSheets(){ while (sheets.length) closeSheet(sheets[sheets.length - 1]); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length) sheets[sheets.length - 1].close(); });
+
+function confirmBox(title, text, ok='Ha', danger=false){
+  return new Promise(res => {
+    let done = false;
+    const sh = sheet(title, `<p class="muted" style="margin:0 0 18px">${text}</p>
+      <div class="btn-row"><button class="btn" data-no>Bekor qilish</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-ok>${esc(ok)}</button></div>`,
+      {onClose(){ if (!done) res(false); }});
+    sh.el.querySelector('[data-no]').onclick = () => sh.close();
+    sh.el.querySelector('[data-ok]').onclick = () => { done = true; res(true); sh.close(); };
+  });
+}
+
+/* ---------- Kiritish maydonlari ---------- */
+function fmtInput(v, dec){
+  let s = String(v).replace(/[\s ]/g, '').replace(/\./g, ',');
+  s = s.replace(dec ? /[^0-9,]/g : /[^0-9]/g, '');
+  let [i, ...f] = s.split(',');
+  i = i.replace(/^0+(?=\d)/, '');
+  let out = group(i, ' ');
+  if (dec && s.includes(',')) out += ',' + f.join('').slice(0, 3);
+  return out;
+}
+/** money input: data-money (butun) yoki data-dec (kasr) */
+function bindInputs(root){
+  $$('input[data-money],input[data-dec]', root).forEach(inp => {
+    if (inp._b) return; inp._b = true;
+    const dec = inp.hasAttribute('data-dec');
+    if (inp.value) inp.value = fmtInput(inp.value, dec);
+    inp.addEventListener('input', () => {
+      const before = inp.value, pos = inp.selectionStart;
+      const digitsBefore = before.slice(0, pos).replace(/[^0-9,]/g, '').length;
+      inp.value = fmtInput(before, dec);
+      let k = 0, np = 0;
+      while (np < inp.value.length && k < digitsBefore){ if (/[0-9,]/.test(inp.value[np])) k++; np++; }
+      try { inp.setSelectionRange(np, np); } catch(e){}
+    });
+    inp.addEventListener('focus', () => setTimeout(() => { try { inp.select(); } catch(e){} }, 10));
+  });
+}
+const val = (sel, root=document) => { const e = $(sel, root); return e ? e.value : ''; };
+const nval = (sel, root=document) => parseNum(val(sel, root));
+const inMoney = n => n ? fmtInput(String(rnd(n, 2)).replace('.', ','), true) : '';
+
+/* ---------- Ro‘yxat elementlari ---------- */
+function ralChip(code){
+  const r = ralOf(code);
+  if (!r) return `<div class="chip-ral" style="background-color:#E8ECEF" title="Rang belgilanmagan"></div>`;
+  return `<div class="chip-ral" style="background-color:${r.h}" title="RAL ${r.c} ${esc(r.n)}"></div>`;
+}
+function debtBadge(v){
+  if (v > 0) return `<span class="badge b-recv">qarz</span>`;
+  if (v < 0) return `<span class="badge b-ok">avans</span>`;
+  return '';
+}
+function emptyBox(title, text, btn=''){ return `<div class="empty"><b>${title}</b>${text}${btn}</div>`; }
+
+/* ---------- Router ---------- */
+const routes = [];
+function route(pattern, fn, tab){ routes.push({re: new RegExp('^' + pattern.replace(/:(\w+)/g, '([^/]+)') + '$'), fn, tab}); }
+let currentTab = 'home';
+let firstHome = true;
+let lastHash = null;
+function go(h){ if (location.hash === h) render(); else location.hash = h; }
+function render(){
+  closeAllSheets();
+  const h = (location.hash || '#/').slice(1) || '/';
+  const same = h === lastHash, y = window.scrollY; lastHash = h;
+  let res = null, tab = 'home';
+  try {
+    for (const r of routes){ const m = h.match(r.re); if (m){ res = r.fn(...m.slice(1).map(decodeURIComponent)); tab = r.tab; break; } }
+  } catch(e){ console.error(e); res = {top: topBar('Xato', {back:'#/'}), body: emptyBox('Sahifani ochishda xato', esc(e.message))}; }
+  if (!res){ res = routes[0].fn(); tab = 'home'; }
+  currentTab = tab;
+  $('#top').innerHTML = res.top;
+  $('#view').innerHTML = res.body;
+  $$('.tabbar [data-tab]').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $$('.tabbar .desk').forEach(a => { if (('#' + h).startsWith(a.getAttribute('href'))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (tab === 'more' && $$('.tabbar .desk[aria-current]').length) $$('.tabbar [data-tab="more"]').forEach(a => a.removeAttribute('aria-current'));
+  bindInputs($('#view'));
+  if (res.after) res.after();
+  window.scrollTo(0, same ? y : 0);
+}
+window.addEventListener('hashchange', render);
+
+/** Oddiy sahifa sarlavhasi */
+function topBar(title, {back: b='#/', sub='', right='', extra=''} = {}){
+  return `<div class="top-row">
+      ${b ? `<a class="icon-btn" href="${b}" aria-label="Orqaga">${ic('back')}</a>` : ''}
+      <h1 class="page-title">${esc(title)}</h1>${right}
+    </div>${sub ? `<div class="page-sub">${sub}</div>` : ''}${extra}`;
+}
