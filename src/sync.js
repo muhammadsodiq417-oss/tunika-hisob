@@ -121,6 +121,10 @@ const Sync = {
       const rec = {...d.data}; delete rec._s; delete rec._d;
       const server = Object.assign(freshDB().settings, rec); server.sms = Object.assign({...DEFAULT_SMS}, rec.sms || {});
       const merged = {...server, saleNo: Math.max(server.saleNo || 0, DB.settings.saleNo || 0), purNo: Math.max(server.purNo || 0, DB.settings.purNo || 0), lastBackup: Math.max(server.lastBackup || 0, DB.settings.lastBackup || 0)};
+      // serverda bo‘sh, telefonda bor qiymatlar yo‘qolmasin (kurs, do‘kon nomi, telefon, PIN)
+      for (const f of ['shop', 'phone', 'pinHash', 'pinLen']) if (!server[f] && DB.settings[f]) merged[f] = DB.settings[f];
+      if ((DB.settings.rate > 0 && !(server.rate > 0)) || (DB.settings.rateTs || 0) > (server.rateTs || 0)){ merged.rate = DB.settings.rate; merged.rateTs = DB.settings.rateTs; }
+      const seenR = new Set(); merged.rateHist = [...(server.rateHist || []), ...(DB.settings.rateHist || [])].filter(h => { const k = h.d + ':' + h.r; if (seenR.has(k)) return false; seenR.add(k); return true; }).slice(-60);
       DB.settings = merged;
       M.hash[k] = fnv(JSON.stringify(DB.settings));
       if (JSON.stringify(merged) !== JSON.stringify(server)) M.pending[k] = (M.pending[k] || 0) + 1; else delete M.pending[k];
