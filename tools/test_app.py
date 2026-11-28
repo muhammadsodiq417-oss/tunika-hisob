@@ -17,7 +17,15 @@ try:
         pg = ctx.new_page()
         pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         pg.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
-        pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(800)
+        pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(900)
+        print('== Kirish oynasi')
+        check('ilova ochilishidan oldin login oynasi', pg.query_selector('.auth') is not None)
+        pg.screenshot(path=f'{SHOTS}/00_login.png')
+        pg.fill('.auth #auL', '90 123 45 67'); pg.fill('.auth #auP', '123'); pg.click('.auth #auGo'); pg.wait_for_timeout(300)
+        check('qisqa parol xatosi', 'kamida 6' in pg.inner_text('.auth #auE'), pg.inner_text('.auth #auE'))
+        pg.click('.auth #auMode'); pg.wait_for_timeout(200)
+        check('yangi hisob rejimi: parol takrori', pg.is_visible('.auth #auP2'))
+        pg.goto('http://localhost:8765/index.html?test=1'); pg.wait_for_timeout(800)
         pg.screenshot(path=f'{SHOTS}/01_empty.png')
 
         print('== Yaxlitlash va formatlash')
@@ -243,7 +251,7 @@ try:
 
         print('== Desktop')
         pg2 = b.new_page(viewport={'width': 1280, 'height': 860})
-        pg2.goto('http://localhost:8765/index.html#/reports'); pg2.wait_for_timeout(900)
+        pg2.goto('http://localhost:8765/index.html?test=1#/reports'); pg2.wait_for_timeout(900)
         if pg2.query_selector('.lock'):
             for k in '2580': pg2.click(f'.lock [data-k="{k}"]')
             pg2.wait_for_timeout(300)

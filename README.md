@@ -12,6 +12,8 @@ Tunika va profil savdosi uchun hisob-kitob ilovasi: mahsulot zavoddan olinadi, u
 - **SMS**: chek, qarz eslatmasi va to‘lov haqidagi xabarlar telefoningizning SMS ilovasida tayyor matn bilan ochiladi va **sizning raqamingizdan** yuboriladi.
 - **Internetsiz ishlaydi**: ma’lumot telefonda saqlanadi, sayt telefonga ilova kabi o‘rnatiladi.
 - **Server (Firebase)**: login va parol bilan kirsangiz, hamma ma’lumot serverga ham yoziladi. Telefon yo‘qolsa, yangi telefonda o‘sha login bilan kirasiz va hammasi qaytadi.
+- **Kirish oynasi**: ilova ochilishidan oldin login (telefon raqam) va parol so‘raladi; bir marta kirgach internetsiz ham ochiladi.
+- **Yangilanish**: yangi versiya chiqsa ilovada “Yangilash” tugmasi chiqadi; Sozlamalarda “Yangilanishni tekshirish”.
 - PIN-kod, zaxira faylga saqlash yoki Telegramga yuborish, fayldan tiklash.
 
 ## Sayt manzili

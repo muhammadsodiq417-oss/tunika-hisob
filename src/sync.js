@@ -263,7 +263,7 @@ const Sync = {
         const pc = this.pendingCount();
         if (!(await confirmBox('Serverdan chiqish', pc ? `<b>${pc} ta o‘zgarish hali serverga yuborilmagan!</b> Chiqsangiz ular faqat telefonda qoladi.` : 'Ma’lumot serverda saqlanib qoladi. Shu login bilan istalgan payt qayta kirasiz.', 'Chiqish', true))) return;
         const wipe = await confirmBox('Telefondagi nusxa', 'Telefondagi ma’lumot ham o‘chirilsinmi? (Masalan, telefonni boshqaga berayotgan bo‘lsangiz)', 'Ha, o‘chirilsin', true);
-        await this.signOut(wipe); render();
+        await this.signOut(wipe); render(); App.authGate();
       }
     };
   },

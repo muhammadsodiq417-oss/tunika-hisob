@@ -68,7 +68,7 @@ route('/', function viewHome(){
         <li><a href="#/products">Mahsulot qo‘shing</a> — narx, eni, pochkada necha metr</li>
         <li><a href="#/sale">Birinchi sotuvni kiriting</a></li>
       </ol>
-      <button class="btn btn-block" onclick="App.loadDemo()">Namuna ma’lumot bilan ko‘rib chiqish</button></div>`;
+      ${Sync.signedIn() ? '' : `<button class="btn btn-block" onclick="App.loadDemo()">Namuna ma’lumot bilan ko‘rib chiqish</button>`}</div>`;
 
   body += `<div class="panel split mt">
       <a href="#/debts"><div class="lbl">Mijozlar qarzi</div><div class="big c-recv">${fm(recv)}</div><div class="cap">${RATE() > 0 ? '≈ ' + fsom(recv) : 'menga qaytadi'}</div></a>

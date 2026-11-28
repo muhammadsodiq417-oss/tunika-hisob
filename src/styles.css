@@ -285,6 +285,9 @@ select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:var(--wine)}
+.update-bar{position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h) + var(--safe-b) + 12px);z-index:70;max-width:596px;margin:0 auto;
+  background:var(--graphite);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600;font-size:15px}
+@media (min-width:980px){.update-bar{bottom:24px;left:auto;right:24px;max-width:420px}}
 
 /* ===== Chart ===== */
 .chart{position:relative;padding:8px 6px 4px 0}
@@ -351,6 +354,18 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeri
 .lock .pad-k button:active{background:rgba(255,255,255,.2)}
 .lock .err{color:#FF9AA6;min-height:22px;margin-top:-14px;margin-bottom:6px;font-weight:600}
 .shake{animation:shake .35s}
+/* Kirish oynasi */
+.auth{position:fixed;inset:0;z-index:110;background:var(--graphite);overflow:auto;display:flex;justify-content:center;
+  padding:calc(env(safe-area-inset-top,0px) + 40px) 18px calc(env(safe-area-inset-bottom,0px) + 30px)}
+.auth::after{content:"";position:fixed;left:0;right:0;bottom:0;height:18px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='18' viewBox='0 0 60 18'%3E%3Cpath d='M0 18V16H21L27 3H41L47 16H60V18Z' fill='%23DCE1E5'/%3E%3C/svg%3E") repeat-x;background-size:60px 18px}
+.auth-in{width:100%;max-width:400px}
+.auth .wordmark{font-size:46px;color:var(--yellow)}
+.auth-sub{color:#B9C1C8;margin:4px 0 22px}
+.auth-card{background:var(--sheet);border-radius:var(--r-lg);padding:20px 18px 12px}
+.auth-card h2{font-family:var(--f-num);font-weight:800;font-size:30px;margin:0 0 14px}
+.auth-err{color:var(--wine);font-weight:600;font-size:14px;min-height:20px;margin:-4px 0 10px}
+.auth-note{color:#B9C1C8;font-size:13px;line-height:1.5;margin:16px 2px 30px}
 @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 
 .banner{display:flex;gap:12px;align-items:center;background:var(--yellow-soft);border:1px solid #EED48A;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px}

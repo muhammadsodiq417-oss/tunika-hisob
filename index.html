@@ -305,6 +305,9 @@ select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:var(--wine)}
+.update-bar{position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h) + var(--safe-b) + 12px);z-index:70;max-width:596px;margin:0 auto;
+  background:var(--graphite);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600;font-size:15px}
+@media (min-width:980px){.update-bar{bottom:24px;left:auto;right:24px;max-width:420px}}
 
 /* ===== Chart ===== */
 .chart{position:relative;padding:8px 6px 4px 0}
@@ -371,6 +374,18 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeri
 .lock .pad-k button:active{background:rgba(255,255,255,.2)}
 .lock .err{color:#FF9AA6;min-height:22px;margin-top:-14px;margin-bottom:6px;font-weight:600}
 .shake{animation:shake .35s}
+/* Kirish oynasi */
+.auth{position:fixed;inset:0;z-index:110;background:var(--graphite);overflow:auto;display:flex;justify-content:center;
+  padding:calc(env(safe-area-inset-top,0px) + 40px) 18px calc(env(safe-area-inset-bottom,0px) + 30px)}
+.auth::after{content:"";position:fixed;left:0;right:0;bottom:0;height:18px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='18' viewBox='0 0 60 18'%3E%3Cpath d='M0 18V16H21L27 3H41L47 16H60V18Z' fill='%23DCE1E5'/%3E%3C/svg%3E") repeat-x;background-size:60px 18px}
+.auth-in{width:100%;max-width:400px}
+.auth .wordmark{font-size:46px;color:var(--yellow)}
+.auth-sub{color:#B9C1C8;margin:4px 0 22px}
+.auth-card{background:var(--sheet);border-radius:var(--r-lg);padding:20px 18px 12px}
+.auth-card h2{font-family:var(--f-num);font-weight:800;font-size:30px;margin:0 0 14px}
+.auth-err{color:var(--wine);font-weight:600;font-size:14px;min-height:20px;margin:-4px 0 10px}
+.auth-note{color:#B9C1C8;font-size:13px;line-height:1.5;margin:16px 2px 30px}
 @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 
 .banner{display:flex;gap:12px;align-items:center;background:var(--yellow-soft);border:1px solid #EED48A;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px}
@@ -448,7 +463,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeri
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.0.0';
+const APP_VER = '1.1.0';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -1216,7 +1231,7 @@ route('/', function viewHome(){
         <li><a href="#/products">Mahsulot qo‘shing</a> — narx, eni, pochkada necha metr</li>
         <li><a href="#/sale">Birinchi sotuvni kiriting</a></li>
       </ol>
-      <button class="btn btn-block" onclick="App.loadDemo()">Namuna ma’lumot bilan ko‘rib chiqish</button></div>`;
+      ${Sync.signedIn() ? '' : `<button class="btn btn-block" onclick="App.loadDemo()">Namuna ma’lumot bilan ko‘rib chiqish</button>`}</div>`;
 
   body += `<div class="panel split mt">
       <a href="#/debts"><div class="lbl">Mijozlar qarzi</div><div class="big c-recv">${fm(recv)}</div><div class="cap">${RATE() > 0 ? '≈ ' + fsom(recv) : 'menga qaytadi'}</div></a>
@@ -2314,6 +2329,7 @@ route('/settings', function viewSettings(){
       ${!DB.products.length && !DB.sales.length ? `<button class="btn btn-block" onclick="App.loadDemo()">Namuna ma’lumot yuklash</button><div class="mt-s"></div>` : ''}
       ${st.demo ? `<div class="note">Hozir namuna ma’lumot yuklangan. Ishni boshlashdan oldin uni o‘chiring.</div>` : ''}
       <button class="btn btn-danger btn-block" onclick="App.wipe()">${ic('trash')}Hamma ma’lumotni o‘chirish</button>
+      <button class="btn btn-block mt-s" onclick="App.checkUpdate()">${ic('download')}Yangilanishni tekshirish</button>
       <p class="small muted" style="margin-bottom:0">Ilova versiyasi ${APP_VER}. Ma’lumot telefonda saqlanadi${Store.mode === 'idb' ? ' (IndexedDB)' : Store.mode === 'ls' ? ' (localStorage)' : ' — <b class="c-pay">saqlanmayapti!</b>'}${Sync.signedIn() ? ' va serverga yoziladi' : ''}.</p>
     </div>
     <div id="installBox"></div>`;
@@ -2751,7 +2767,7 @@ const Sync = {
         const pc = this.pendingCount();
         if (!(await confirmBox('Serverdan chiqish', pc ? `<b>${pc} ta o‘zgarish hali serverga yuborilmagan!</b> Chiqsangiz ular faqat telefonda qoladi.` : 'Ma’lumot serverda saqlanib qoladi. Shu login bilan istalgan payt qayta kirasiz.', 'Chiqish', true))) return;
         const wipe = await confirmBox('Telefondagi nusxa', 'Telefondagi ma’lumot ham o‘chirilsinmi? (Masalan, telefonni boshqaga berayotgan bo‘lsangiz)', 'Ha, o‘chirilsin', true);
-        await this.signOut(wipe); render();
+        await this.signOut(wipe); render(); App.authGate();
       }
     };
   },
@@ -2789,12 +2805,59 @@ async function boot(){
   try { d = await Store.get(); } catch(e){}
   DB = migrate(d);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
-  if (DB.settings.pinHash) App.lock();
   if (PREVIEW && ((!DB.products.length && !DB.sales.length) || (DB.settings.demo && DB.settings.demoV !== 2))){ DB = freshDB(); await App.loadDemo(); }
+  await Sync.init();             // login holati shu yerda ma’lum bo‘ladi (internet shart emas)
+  if (DB.settings.pinHash) App.lock();
   render();
-  await Sync.init();
+  App.authGate();
   if (Store.mode === 'mem') toast('Diqqat: brauzer ma’lumot saqlashga ruxsat bermayapti', true);
 }
+
+/* ---------- Kirish oynasi: ilova ochilishidan oldin login va parol ---------- */
+const TEST_MODE = location.hostname === 'localhost' && /[?&]test=1/.test(location.search);
+App.authGate = function(){
+  if (PREVIEW || TEST_MODE || !Sync.enabled() || Sync.signedIn() || $('.auth')) return;
+  let mode = 'in';
+  const el = document.createElement('div'); el.className = 'auth'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Kirish');
+  el.innerHTML = `<div class="auth-in">
+      <div class="wordmark">TUNIKA</div>
+      <div class="auth-sub">Tunika va profil savdosi hisob-kitobi</div>
+      <form class="auth-card" novalidate>
+        <h2 id="auT">Kirish</h2>
+        <label class="field"><span>Telefon raqamingiz (login)</span><input class="inp num" id="auL" type="tel" inputmode="tel" autocomplete="username" placeholder="+998 90 123 45 67" value="${esc(fPhone(DB.settings.phone))}"></label>
+        <label class="field"><span>Parol</span><div class="inp-wrap"><input class="inp" id="auP" type="password" autocomplete="current-password" placeholder="kamida 6 belgi"><button class="cur-t" type="button" id="auEye">Ko‘rsat</button></div></label>
+        <label class="field hidden" id="auP2w"><span>Parolni takrorlang</span><input class="inp" id="auP2" type="password" autocomplete="new-password"></label>
+        <div class="auth-err" id="auE" role="alert"></div>
+        <button class="btn btn-yellow btn-block" type="submit" id="auGo">Kirish</button>
+        <button class="btn btn-ghost btn-block" type="button" id="auMode">Yangi hisob ochish</button>
+      </form>
+      <p class="auth-note">Ma’lumotlaringiz serverda saqlanadi. Telefon yo‘qolsa yoki almashsa, shu login va parol bilan kirasiz — hammasi qaytadi. Bir marta kirgach, ilova internetsiz ham ochiladi.</p>
+    </div>`;
+  document.body.append(el);
+  const E = $('#auE', el), go = $('#auGo', el);
+  const setMode = m => { mode = m; $('#auT', el).textContent = m === 'in' ? 'Kirish' : 'Yangi hisob';
+    go.textContent = m === 'in' ? 'Kirish' : 'Hisob ochish'; $('#auMode', el).textContent = m === 'in' ? 'Yangi hisob ochish' : 'Menda hisob bor — kirish';
+    $('#auP2w', el).classList.toggle('hidden', m === 'in'); $('#auP', el).autocomplete = m === 'in' ? 'current-password' : 'new-password'; E.textContent = ''; };
+  $('#auMode', el).onclick = () => setMode(mode === 'in' ? 'new' : 'in');
+  $('#auEye', el).onclick = () => { const p = $('#auP', el), show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('#auP2', el).type = p.type; $('#auEye', el).textContent = show ? 'Yashir' : 'Ko‘rsat'; };
+  $('form', el).onsubmit = async e => {
+    e.preventDefault();
+    const L = val('#auL', el).trim(), Pw = val('#auP', el);
+    if (!loginToEmail(L)) { E.textContent = 'Telefon raqamni to‘liq yozing'; return; }
+    if (Pw.length < 6) { E.textContent = 'Parol kamida 6 belgi bo‘lsin'; return; }
+    if (mode === 'new' && Pw !== val('#auP2', el)) { E.textContent = 'Parollar bir xil emas'; return; }
+    if (!navigator.onLine) { E.textContent = 'Birinchi marta kirish uchun internet kerak'; return; }
+    go.disabled = true; go.textContent = 'Ulanmoqda…'; E.textContent = '';
+    try {
+      await Sync.signIn(L, Pw, mode === 'new');
+      if (!DB.settings.phone) { DB.settings.phone = normPhone(L); save(); }
+      el.remove(); toast(mode === 'new' ? 'Hisob ochildi' : 'Xush kelibsiz! Ma’lumotlar yuklanmoqda…'); render();
+    } catch(err){
+      E.textContent = syncErr(err); go.disabled = false; go.textContent = mode === 'in' ? 'Kirish' : 'Hisob ochish';
+    }
+  };
+  setTimeout(() => { const f = $('#auL', el).value ? $('#auP', el) : $('#auL', el); try { f.focus(); } catch(e){} }, 200);
+};
 
 /* Lock ekraniga "PIN’ni unutdim" tugmasi */
 const _lock = App.lock;
@@ -2811,15 +2874,41 @@ App.lock = function(){
 };
 
 /* Service worker: internetsiz ishlash */
+const hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+function showUpdateBar(){
+  if ($('.update-bar')) return;
+  const el = document.createElement('div'); el.className = 'update-bar'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span>Ilovaning yangi versiyasi tayyor</span><button class="btn btn-sm btn-yellow" type="button">Yangilash</button>`;
+  el.querySelector('button').onclick = async () => { await saveChain; location.reload(); };
+  document.body.append(el);
+}
+/** Sozlamalardagi “Yangilanishni tekshirish” tugmasi */
+App.checkUpdate = async function(){
+  const reg = window._swReg;
+  if (!reg){ location.reload(); return; }
+  if (!navigator.onLine) return toast('Internet yo‘q — yangilanishni tekshirib bo‘lmaydi', true);
+  toast('Tekshirilmoqda…');
+  try {
+    await reg.update();
+    const nw = reg.installing || reg.waiting;
+    if (nw){ await new Promise(res => { if (nw.state === 'activated') res(); nw.addEventListener('statechange', () => { if (nw.state === 'activated') res(); }); setTimeout(res, 8000); }); await saveChain; location.reload(); }
+    else toast('Sizda eng oxirgi versiya: ' + APP_VER);
+  } catch(e){ toast('Tekshirib bo‘lmadi: ' + (e.message || e), true); }
+};
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
   try {
     navigator.serviceWorker.register('sw.js').then(reg => {
+      window._swReg = reg;
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing; if (!nw) return;
         nw.addEventListener('statechange', () => {
-          if (nw.state === 'installed' && navigator.serviceWorker.controller) toast('Ilova yangilandi — keyingi ochishda yangi versiya');
+          if (nw.state === 'activated' && hadController) showUpdateBar();
         });
       });
+      // ilova ochilganda va har 30 daqiqada yangi versiyani tekshiramiz
+      const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      setInterval(check, 30 * 60e3);
     }).catch(() => {});
   } catch(e){}
 }

@@ -54,6 +54,7 @@ route('/settings', function viewSettings(){
       ${!DB.products.length && !DB.sales.length ? `<button class="btn btn-block" onclick="App.loadDemo()">Namuna ma’lumot yuklash</button><div class="mt-s"></div>` : ''}
       ${st.demo ? `<div class="note">Hozir namuna ma’lumot yuklangan. Ishni boshlashdan oldin uni o‘chiring.</div>` : ''}
       <button class="btn btn-danger btn-block" onclick="App.wipe()">${ic('trash')}Hamma ma’lumotni o‘chirish</button>
+      <button class="btn btn-block mt-s" onclick="App.checkUpdate()">${ic('download')}Yangilanishni tekshirish</button>
       <p class="small muted" style="margin-bottom:0">Ilova versiyasi ${APP_VER}. Ma’lumot telefonda saqlanadi${Store.mode === 'idb' ? ' (IndexedDB)' : Store.mode === 'ls' ? ' (localStorage)' : ' — <b class="c-pay">saqlanmayapti!</b>'}${Sync.signedIn() ? ' va serverga yoziladi' : ''}.</p>
     </div>
     <div id="installBox"></div>`;
