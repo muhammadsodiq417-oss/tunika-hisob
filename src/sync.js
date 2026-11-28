@@ -40,6 +40,7 @@ const Sync = {
   pendingCount(){ return Object.keys(this.meta.pending).length; },
   async init(){
     const m = await Store.get('sync'); if (m) this.meta = Object.assign(this.meta, m);
+    if (DB.settings.wipeAt > (this.meta.wipeSeen || 0)){ if (this.wipeLocal(DB.settings.wipeAt)){ await Store.put(DB); render(); } }
     if (!this.enabled()) return;
     if (!this.meta.uid) this.track(true);   // hali login yo‘q: navbatni tayyorlab qo‘yamiz
     if (this.meta.uid) this.connect().catch(() => {});
@@ -59,6 +60,26 @@ const Sync = {
     for (const k in M.hash) if (!seen.has(k)){ delete M.hash[k]; M.pending[k] = (M.pending[k] || 0) + 1; }
     this.saveMeta();
     if (!silent){ this.schedule(); this.paint(); }
+  },
+  /** Boshqa qurilmada “Hamma ma’lumotni o‘chirish” bosilgan: shu paytgacha bo‘lgan yozuvlarni bu yerda ham o‘chiramiz */
+  wipeLocal(at){
+    let n = 0;
+    for (const col of SYNC_COLS){
+      const keep = [];
+      for (const r of DB[col]){
+        if ((r.ts || r.cts || 0) > at) keep.push(r);
+        else { n++; delete this.meta.hash[col + '/' + r.id]; delete this.meta.pending[col + '/' + r.id]; }
+      }
+      DB[col] = keep;
+    }
+    this.meta.wipeSeen = at;
+    DB.settings.demo = false;
+    DB.settings.saleNo = Math.max(0, ...DB.sales.map(s => s.no || 0));
+    DB.settings.purNo = Math.max(0, ...DB.purchases.map(p => p.no || 0));
+    try { SD = newSaleDraft(); keepSD(); PD = newPurDraft(); keepPD(); } catch(e){}
+    this.saveMeta();
+    if (n) setTimeout(() => toast('Eski ma’lumot tozalandi'), 300);
+    return n;
   },
   schedule(ms=1200){ clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), ms); },
 
@@ -125,7 +146,9 @@ const Sync = {
       for (const f of ['shop', 'phone', 'pinHash', 'pinLen']) if (!server[f] && DB.settings[f]) merged[f] = DB.settings[f];
       if ((DB.settings.rate > 0 && !(server.rate > 0)) || (DB.settings.rateTs || 0) > (server.rateTs || 0)){ merged.rate = DB.settings.rate; merged.rateTs = DB.settings.rateTs; }
       const seenR = new Set(); merged.rateHist = [...(server.rateHist || []), ...(DB.settings.rateHist || [])].filter(h => { const k = h.d + ':' + h.r; if (seenR.has(k)) return false; seenR.add(k); return true; }).slice(-60);
+      merged.wipeAt = Math.max(server.wipeAt || 0, DB.settings.wipeAt || 0);
       DB.settings = merged;
+      if (merged.wipeAt > (M.wipeSeen || 0)) this.wipeLocal(merged.wipeAt);
       M.hash[k] = fnv(JSON.stringify(DB.settings));
       if (JSON.stringify(merged) !== JSON.stringify(server)) M.pending[k] = (M.pending[k] || 0) + 1; else delete M.pending[k];
       return true;

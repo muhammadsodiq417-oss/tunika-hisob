@@ -326,7 +326,7 @@ App.clientSheet = function(id, cb, preset=''){
     if (dup && !(await confirmBox('Telefon takrorlandi', `${esc(dup.name)} ham shu raqamda. Baribir saqlaysizmi?`, 'Saqlash'))) return;
     const data = {name, phone, address: val('#ca', sh.el).trim(), openingDebt: rnd(nval('#co', sh.el)), note: val('#cnote', sh.el).trim()};
     let cid = id;
-    if (c) Object.assign(c, data); else { cid = uid(); DB.clients.push({id:cid, created: today(), ...data}); }
+    if (c) Object.assign(c, data); else { cid = uid(); DB.clients.push({id:cid, created: today(), cts: Date.now(), ...data}); }
     sh.close(); await commit(c ? 'Saqlandi' : 'Mijoz qo‘shildi');
     if (cb) cb(cid); else render();
   };
@@ -348,7 +348,7 @@ App.supplierSheet = function(id, cb){
     const name = val('#sn', sh.el).trim(); if (!name) return toast('Nomini kiriting', true);
     const data = {name, phone: normPhone(val('#sp', sh.el)), openingDebt: rnd(nval('#so', sh.el)), note: val('#snote', sh.el).trim()};
     let sid = id;
-    if (s) Object.assign(s, data); else { sid = uid(); DB.suppliers.push({id:sid, created: today(), ...data}); }
+    if (s) Object.assign(s, data); else { sid = uid(); DB.suppliers.push({id:sid, created: today(), cts: Date.now(), ...data}); }
     sh.close(); await commit(s ? 'Saqlandi' : 'Zavod qo‘shildi');
     if (cb) cb(sid); else render();
   };
@@ -414,7 +414,7 @@ App.productSheet = function(id, cb){
       cost, price, minStock: rnd(nval('#pmin', root), 3), thick: rnd(nval('#pth', root), 3), ral};
     let pid = id;
     if (p) Object.assign(p, data);
-    else { pid = uid(); DB.products.push({id: pid, created: today(), stock: rnd(nval('#pst', root), 3), archived:false, ...data}); }
+    else { pid = uid(); DB.products.push({id: pid, created: today(), cts: Date.now(), stock: rnd(nval('#pst', root), 3), archived:false, ...data}); }
     sh.close(); await commit(p ? 'Saqlandi' : 'Mahsulot qo‘shildi');
     if (cb) cb(pid); else render();
   };

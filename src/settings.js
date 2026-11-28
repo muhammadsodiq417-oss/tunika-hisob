@@ -171,6 +171,8 @@ App.wipe = async function(){
   if (!(await confirmBox('Aniqmi?', 'Bu amalni qaytarib bo‘lmaydi.', 'Ha, o‘chirilsin', true))) return;
   const keep = {shop: DB.settings.shop, phone: DB.settings.phone, sms: DB.settings.sms, pinHash: DB.settings.pinHash, pinLen: DB.settings.pinLen, rate: DB.settings.rate, rateTs: DB.settings.rateTs, rateHist: DB.settings.rateHist};
   DB = freshDB(); Object.assign(DB.settings, keep);
+  // boshqa qurilmalar ham shu paytgacha bo‘lgan ma’lumotni o‘chirsin
+  DB.settings.wipeAt = Date.now(); Sync.meta.wipeSeen = DB.settings.wipeAt;
   SD = newSaleDraft(); keepSD(); PD = newPurDraft(); keepPD();
   await commit('Ma’lumotlar o‘chirildi'); go('#/');
 };

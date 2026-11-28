@@ -143,6 +143,20 @@ try:
         check('to‘lovda so‘m va kurs yozildi', r['pays'][0][1:] == ['som', 3000000, 12850], r['pays'])
         check('SMS ikkala valyutada', '338,10 $ (4 344 585 so\'m)' in r['sms'] and '26,82 $ (344 637 so\'m)' in r['sms'], r['sms'])
         check('kurs yo‘q bo‘lsa SMS’da so‘m qavsi chiqmaydi', "so'm" not in r['smsNoRate'], r['smsNoRate'])
+        print('== Boshqa qurilmadan tozalash (wipeAt)')
+        r = pg.evaluate('''async () => {
+          DB = freshDB(); await App.loadDemo(); const before = DB.sales.length;
+          const at = Date.now() + 5;
+          await new Promise(r => setTimeout(r, 20));
+          DB.clients.push({id:'new1', name:'Yangi', phone:'', openingDebt:0, created: today(), cts: Date.now()});
+          Sync.meta.wipeSeen = 0;
+          const docs = [{id:'settings', data:{...DB.settings, demo:false, wipeAt: at, rate: 0, _s:{toMillis:()=>Date.now()}}}];
+          Sync.meta.inited = false;
+          Sync.applyRemote('meta', docs);
+          return {before, sales: DB.sales.length, products: DB.products.length, clients: DB.clients.map(c=>c.id), demo: DB.settings.demo, rate: DB.settings.rate, saleNo: DB.settings.saleNo, seen: Sync.meta.wipeSeen === at};
+        }''')
+        check('namuna o‘chdi, keyin qo‘shilgan yozuv qoldi', r['before'] > 0 and r['sales'] == 0 and r['products'] == 0 and r['clients'] == ['new1'], r)
+        check('kurs saqlanib qoldi, hisoblagich nolga tushdi', r['rate'] == 12850 and r['saleNo'] == 0 and r['demo'] is False and r['seen'], r)
         print('== Sahifalar (namuna ma’lumot bilan)')
         pg.evaluate('async () => { DB = freshDB(); await save(); }')
         pg.evaluate('App.loadDemo()'); pg.wait_for_timeout(900)
