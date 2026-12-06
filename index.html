@@ -283,12 +283,12 @@ select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 .line .x{border:0;background:none;color:var(--ink-3);width:36px;height:36px;margin:-6px -8px 0 0;display:grid;place-items:center;border-radius:10px}
 
 /* ===== Sheet (bottom modal) ===== */
-.backdrop{position:fixed;inset:0;background:rgba(28,33,38,.45);z-index:50;opacity:0;transition:opacity .18s}
+.backdrop{position:fixed;inset:0;background:rgba(28,33,38,.45);z-index:50;opacity:0;transition:opacity .3s ease}
 .backdrop.show{opacity:1}
 .sheet{
   position:fixed;left:0;right:0;bottom:0;z-index:51;max-height:92vh;overflow:auto;
   background:var(--sheet);border-radius:22px 22px 0 0;padding:8px 18px calc(18px + var(--safe-b));
-  transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);
+  transform:translateY(100%);transition:transform .34s cubic-bezier(.22,1,.36,1);will-change:transform;
   max-width:620px;margin:0 auto;overscroll-behavior:contain
 }
 .sheet.show{transform:none}
@@ -301,7 +301,7 @@ select.inp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.
 .toast{
   position:fixed;left:50%;bottom:calc(var(--nav-h) + var(--safe-b) + 16px);transform:translateX(-50%) translateY(20px);
   background:var(--graphite);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;font-size:15px;
-  z-index:80;opacity:0;transition:all .2s;max-width:90vw;text-align:center;pointer-events:none
+  z-index:80;opacity:0;transition:opacity .25s ease,transform .35s cubic-bezier(.22,1,.36,1);max-width:90vw;text-align:center;pointer-events:none
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:var(--wine)}
@@ -419,10 +419,29 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeri
   main#view{padding:22px 28px 40px;max-width:860px}
   .top{padding:22px 28px 34px}
   .toast{bottom:28px}
-  .sheet{bottom:auto;top:50%;left:50%;right:auto;width:560px;border-radius:22px;transform:translate(-50%,-46%);opacity:0;transition:all .18s}
+  .sheet{bottom:auto;top:50%;left:50%;right:auto;width:560px;border-radius:22px;transform:translate(-50%,-46%) scale(.97);opacity:0;transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .22s ease}
   .sheet.show{transform:translate(-50%,-50%);opacity:1}
   .sheet .grab{display:none}
 }
+
+/* ===== Yumshoq animatsiyalar (v1.2) ===== */
+html{-webkit-tap-highlight-color:transparent}
+@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes topIn{from{opacity:.4}to{opacity:1}}
+#view.page-in > *{animation:pageIn .38s cubic-bezier(.22,1,.36,1) both}
+#view.page-in > :nth-child(2){animation-delay:.03s}
+#view.page-in > :nth-child(3){animation-delay:.06s}
+#view.page-in > :nth-child(4){animation-delay:.09s}
+#view.page-in > :nth-child(5){animation-delay:.12s}
+#view.page-in > :nth-child(n+6){animation-delay:.15s}
+#top.page-in{animation:topIn .3s ease both}
+.btn,.pill,.icon-btn,.tab,.quick button,.seg button,.x{transition:transform .14s cubic-bezier(.22,1,.36,1),background-color .2s ease,color .2s ease,border-color .2s ease,opacity .2s ease}
+.btn:active,.pill:active,.icon-btn:active,.quick button:active,.seg button:active,.x:active{transform:scale(.96)}
+.tab:active{transform:scale(.92)}
+.row{transition:background-color .2s ease,transform .14s cubic-bezier(.22,1,.36,1)}
+.row:active{transform:scale(.99)}
+.inp{transition:border-color .2s ease,box-shadow .2s ease,background-color .2s ease}
+.update-bar{animation:pageIn .4s cubic-bezier(.22,1,.36,1) both}
 
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
@@ -463,7 +482,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeri
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.1.0';
+const APP_VER = '1.2.0';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -1010,15 +1029,15 @@ function sheet(title, html, opts={}){
   sheets.push(obj);
   bd.onclick = () => obj.close();
   sh.querySelector('[data-close]').onclick = () => obj.close();
-  requestAnimationFrame(() => { bd.classList.add('show'); sh.classList.add('show'); });
-  if (opts.focus){ setTimeout(() => { const f = sh.querySelector(opts.focus); if (f) f.focus(); }, 240); }
+  requestAnimationFrame(() => requestAnimationFrame(() => { bd.classList.add('show'); sh.classList.add('show'); }));
+  if (opts.focus){ setTimeout(() => { const f = sh.querySelector(opts.focus); if (f) f.focus(); }, 340); }
   return obj;
 }
 function closeSheet(obj){
   const i = sheets.indexOf(obj); if (i < 0) return;
   sheets.splice(i, 1);
   obj.el.classList.remove('show'); obj.bd.classList.remove('show');
-  setTimeout(() => { obj.el.remove(); obj.bd.remove(); }, 230);
+  setTimeout(() => { obj.el.remove(); obj.bd.remove(); }, 360);
   if (obj.onClose) obj.onClose();
 }
 function closeAllSheets(){ while (sheets.length) closeSheet(sheets[sheets.length - 1]); }
@@ -1061,7 +1080,7 @@ function bindInputs(root){
       while (np < inp.value.length && k < digitsBefore){ if (/[0-9,]/.test(inp.value[np])) k++; np++; }
       try { inp.setSelectionRange(np, np); } catch(e){}
     });
-    inp.addEventListener('focus', () => setTimeout(() => { try { inp.select(); } catch(e){} }, 10));
+    inp.addEventListener('focus', () => setTimeout(() => { if (inp._noSel) return; try { inp.select(); } catch(e){} }, 10));
   });
 }
 const val = (sel, root=document) => { const e = $(sel, root); return e ? e.value : ''; };
@@ -1132,10 +1151,34 @@ let currentTab = 'home';
 let firstHome = true;
 let lastHash = null;
 function go(h){ if (location.hash === h) render(); else location.hash = h; }
+/* Qayta chizishda yozilayotgan maydonni (fokus, kursor joyi) saqlab qolish */
+function grabFocus(view){
+  const a = document.activeElement;
+  if (!a || !view.contains(a) || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return null;
+  const all = $$('input,textarea', view);
+  let s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch(_){}
+  return {id: a.id, idx: all.indexOf(a), tag: a.tagName, ph: a.getAttribute('placeholder') || '', s, e};
+}
+function restoreFocus(view, f){
+  if (!f) return;
+  let el = f.id ? $('#' + CSS.escape(f.id), view) : null;
+  if (!el){ const all = $$('input,textarea', view); el = all[f.idx]; if (el && (el.getAttribute('placeholder') || '') !== f.ph) el = all.find(x => (x.getAttribute('placeholder') || '') === f.ph && x.tagName === f.tag) || null; }
+  if (!el || el.tagName !== f.tag) return;
+  el._noSel = true;
+  try { el.focus({preventScroll: true}); } catch(_){ el.focus(); }
+  if (f.s != null){ try { el.setSelectionRange(Math.min(f.s, el.value.length), Math.min(f.e, el.value.length)); } catch(_){} }
+  setTimeout(() => { el._noSel = false; }, 50);
+}
+/* Qidiruv: yozib bo‘lgach ro‘yxatni yangilash (kursor joyida qoladi) */
+let composing = false;
+document.addEventListener('compositionstart', () => { composing = true; });
+document.addEventListener('compositionend', () => { composing = false; });
+function searchRender(){ if (composing){ clearTimeout(window._srT); window._srT = setTimeout(searchRender, 250); return; } render(); }
 function render(){
   closeAllSheets();
   const h = (location.hash || '#/').slice(1) || '/';
   const same = h === lastHash, y = window.scrollY; lastHash = h;
+  const keep = same ? grabFocus($('#view')) : null;
   let res = null, tab = 'home';
   try {
     for (const r of routes){ const m = h.match(r.re); if (m){ res = r.fn(...m.slice(1).map(decodeURIComponent)); tab = r.tab; break; } }
@@ -1150,6 +1193,15 @@ function render(){
   bindInputs($('#view'));
   if (res.after) res.after();
   window.scrollTo(0, same ? y : 0);
+  restoreFocus($('#view'), keep);
+  if (!same) pageIn();
+}
+/* Sahifa almashganda yumshoq paydo bo‘lish */
+function pageIn(){
+  for (const el of [$('#view'), $('#top')]){
+    if (!el) continue;
+    el.classList.remove('page-in'); void el.offsetWidth; el.classList.add('page-in');
+  }
 }
 window.addEventListener('hashchange', render);
 
@@ -1296,7 +1348,7 @@ route('/sales', function viewSales(){
   const tot = sum(list, s => s.total), pr = sum(list, s => s.profit);
   const top = topBar('Sotuvlar', {back:'#/more', sub:`${list.length} ta sotuv, ${fms(tot)}, foyda ${fm(pr)}`});
   const body = `<div class="pill-row">${PERIODS.map(([k, n]) => `<button class="pill" aria-pressed="${salesFilter.p === k}" onclick="salesFilter.p='${k}';render()">${n}</button>`).join('')}</div>
-    <div class="search">${ic('search')}<input class="inp" placeholder="Mijoz, mahsulot yoki № bo‘yicha" value="${esc(salesFilter.q)}" oninput="salesFilter.q=this.value;clearTimeout(window._sq);window._sq=setTimeout(()=>{render();const i=$('.search .inp');i.focus();i.setSelectionRange(i.value.length,i.value.length)},350)"></div>
+    <div class="search">${ic('search')}<input class="inp" placeholder="Mijoz, mahsulot yoki № bo‘yicha" value="${esc(salesFilter.q)}" oninput="salesFilter.q=this.value;clearTimeout(window._sq);window._sq=setTimeout(searchRender,350)"></div>
     <div class="panel">${list.length ? list.map(s => saleRow(s, rm[s.id])).join('') : emptyBox('Bu davrda sotuv yo‘q', 'Boshqa davrni tanlang yoki yangi sotuv kiriting.')}</div>`;
   return {top, body};
 }, 'more');
@@ -1358,7 +1410,7 @@ route('/clients', function viewClients(){
   const recv = sum(Object.values(debts), v => v > 0 ? v : 0);
   const top = topBar('Mijozlar', {back:'', sub:`${DB.clients.length} ta mijoz, qarzlari ${fms(recv)}`,
     right:`<button class="icon-btn" onclick="App.clientSheet()" aria-label="Mijoz qo‘shish">${ic('plus')}</button>`});
-  const body = `<div class="search">${ic('search')}<input class="inp" placeholder="Ism yoki telefon" value="${esc(clientFilter.q)}" oninput="clientFilter.q=this.value;clearTimeout(window._cq);window._cq=setTimeout(()=>{render();const i=$('.search .inp');i.focus();i.setSelectionRange(i.value.length,i.value.length)},300)"></div>
+  const body = `<div class="search">${ic('search')}<input class="inp" placeholder="Ism yoki telefon" value="${esc(clientFilter.q)}" oninput="clientFilter.q=this.value;clearTimeout(window._cq);window._cq=setTimeout(searchRender,300)"></div>
     <div class="seg"><button aria-pressed="${!clientFilter.only}" onclick="clientFilter.only=false;render()">Hammasi</button><button aria-pressed="${clientFilter.only}" onclick="clientFilter.only=true;render()">Qarzdorlar</button></div>
     <div class="panel">${list.length ? list.map(c => { const d = debts[c.id] || 0; return `
       <a class="row" href="#/client/${c.id}"><div class="avatar">${esc(initials(c.name))}</div>
@@ -1514,7 +1566,7 @@ route('/products', function viewProducts(){
   const sv = stockValue();
   const top = topBar('Ombor', {back:'#/more', sub:`Qoldiq: tannarxda ${fms(sv.atCost)}, sotuv narxida ${fms(sv.atPrice)}`,
     right:`<button class="icon-btn" onclick="App.productSheet()" aria-label="Mahsulot qo‘shish">${ic('plus')}</button>`});
-  const body = `<div class="search">${ic('search')}<input class="inp" placeholder="Mahsulot qidirish" value="${esc(prodFilter.q)}" oninput="prodFilter.q=this.value;clearTimeout(window._pq);window._pq=setTimeout(()=>{render();const i=$('.search .inp');i.focus();i.setSelectionRange(i.value.length,i.value.length)},300)"></div>
+  const body = `<div class="search">${ic('search')}<input class="inp" placeholder="Mahsulot qidirish" value="${esc(prodFilter.q)}" oninput="prodFilter.q=this.value;clearTimeout(window._pq);window._pq=setTimeout(searchRender,300)"></div>
     ${cats.length > 1 ? `<div class="pill-row"><button class="pill" aria-pressed="${!prodFilter.cat}" onclick="prodFilter.cat='';render()">Hammasi</button>${cats.map(c => `<button class="pill" aria-pressed="${prodFilter.cat === c}" onclick="prodFilter.cat=${esc(JSON.stringify(c))};render()">${esc(c)}</button>`).join('')}</div>` : ''}
     <div class="panel">${list.length ? list.map(p => { const low = p.stock <= 0 || (p.minStock > 0 && p.stock <= p.minStock); return `
       <a class="row" href="#/product/${p.id}">${ralChip(p.ral)}

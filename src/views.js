@@ -133,7 +133,7 @@ route('/sales', function viewSales(){
   const tot = sum(list, s => s.total), pr = sum(list, s => s.profit);
   const top = topBar('Sotuvlar', {back:'#/more', sub:`${list.length} ta sotuv, ${fms(tot)}, foyda ${fm(pr)}`});
   const body = `<div class="pill-row">${PERIODS.map(([k, n]) => `<button class="pill" aria-pressed="${salesFilter.p === k}" onclick="salesFilter.p='${k}';render()">${n}</button>`).join('')}</div>
-    <div class="search">${ic('search')}<input class="inp" placeholder="Mijoz, mahsulot yoki № bo‘yicha" value="${esc(salesFilter.q)}" oninput="salesFilter.q=this.value;clearTimeout(window._sq);window._sq=setTimeout(()=>{render();const i=$('.search .inp');i.focus();i.setSelectionRange(i.value.length,i.value.length)},350)"></div>
+    <div class="search">${ic('search')}<input class="inp" placeholder="Mijoz, mahsulot yoki № bo‘yicha" value="${esc(salesFilter.q)}" oninput="salesFilter.q=this.value;clearTimeout(window._sq);window._sq=setTimeout(searchRender,350)"></div>
     <div class="panel">${list.length ? list.map(s => saleRow(s, rm[s.id])).join('') : emptyBox('Bu davrda sotuv yo‘q', 'Boshqa davrni tanlang yoki yangi sotuv kiriting.')}</div>`;
   return {top, body};
 }, 'more');
@@ -195,7 +195,7 @@ route('/clients', function viewClients(){
   const recv = sum(Object.values(debts), v => v > 0 ? v : 0);
   const top = topBar('Mijozlar', {back:'', sub:`${DB.clients.length} ta mijoz, qarzlari ${fms(recv)}`,
     right:`<button class="icon-btn" onclick="App.clientSheet()" aria-label="Mijoz qo‘shish">${ic('plus')}</button>`});
-  const body = `<div class="search">${ic('search')}<input class="inp" placeholder="Ism yoki telefon" value="${esc(clientFilter.q)}" oninput="clientFilter.q=this.value;clearTimeout(window._cq);window._cq=setTimeout(()=>{render();const i=$('.search .inp');i.focus();i.setSelectionRange(i.value.length,i.value.length)},300)"></div>
+  const body = `<div class="search">${ic('search')}<input class="inp" placeholder="Ism yoki telefon" value="${esc(clientFilter.q)}" oninput="clientFilter.q=this.value;clearTimeout(window._cq);window._cq=setTimeout(searchRender,300)"></div>
     <div class="seg"><button aria-pressed="${!clientFilter.only}" onclick="clientFilter.only=false;render()">Hammasi</button><button aria-pressed="${clientFilter.only}" onclick="clientFilter.only=true;render()">Qarzdorlar</button></div>
     <div class="panel">${list.length ? list.map(c => { const d = debts[c.id] || 0; return `
       <a class="row" href="#/client/${c.id}"><div class="avatar">${esc(initials(c.name))}</div>
@@ -351,7 +351,7 @@ route('/products', function viewProducts(){
   const sv = stockValue();
   const top = topBar('Ombor', {back:'#/more', sub:`Qoldiq: tannarxda ${fms(sv.atCost)}, sotuv narxida ${fms(sv.atPrice)}`,
     right:`<button class="icon-btn" onclick="App.productSheet()" aria-label="Mahsulot qo‘shish">${ic('plus')}</button>`});
-  const body = `<div class="search">${ic('search')}<input class="inp" placeholder="Mahsulot qidirish" value="${esc(prodFilter.q)}" oninput="prodFilter.q=this.value;clearTimeout(window._pq);window._pq=setTimeout(()=>{render();const i=$('.search .inp');i.focus();i.setSelectionRange(i.value.length,i.value.length)},300)"></div>
+  const body = `<div class="search">${ic('search')}<input class="inp" placeholder="Mahsulot qidirish" value="${esc(prodFilter.q)}" oninput="prodFilter.q=this.value;clearTimeout(window._pq);window._pq=setTimeout(searchRender,300)"></div>
     ${cats.length > 1 ? `<div class="pill-row"><button class="pill" aria-pressed="${!prodFilter.cat}" onclick="prodFilter.cat='';render()">Hammasi</button>${cats.map(c => `<button class="pill" aria-pressed="${prodFilter.cat === c}" onclick="prodFilter.cat=${esc(JSON.stringify(c))};render()">${esc(c)}</button>`).join('')}</div>` : ''}
     <div class="panel">${list.length ? list.map(p => { const low = p.stock <= 0 || (p.minStock > 0 && p.stock <= p.minStock); return `
       <a class="row" href="#/product/${p.id}">${ralChip(p.ral)}

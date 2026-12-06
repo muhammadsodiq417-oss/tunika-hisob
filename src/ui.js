@@ -54,15 +54,15 @@ function sheet(title, html, opts={}){
   sheets.push(obj);
   bd.onclick = () => obj.close();
   sh.querySelector('[data-close]').onclick = () => obj.close();
-  requestAnimationFrame(() => { bd.classList.add('show'); sh.classList.add('show'); });
-  if (opts.focus){ setTimeout(() => { const f = sh.querySelector(opts.focus); if (f) f.focus(); }, 240); }
+  requestAnimationFrame(() => requestAnimationFrame(() => { bd.classList.add('show'); sh.classList.add('show'); }));
+  if (opts.focus){ setTimeout(() => { const f = sh.querySelector(opts.focus); if (f) f.focus(); }, 340); }
   return obj;
 }
 function closeSheet(obj){
   const i = sheets.indexOf(obj); if (i < 0) return;
   sheets.splice(i, 1);
   obj.el.classList.remove('show'); obj.bd.classList.remove('show');
-  setTimeout(() => { obj.el.remove(); obj.bd.remove(); }, 230);
+  setTimeout(() => { obj.el.remove(); obj.bd.remove(); }, 360);
   if (obj.onClose) obj.onClose();
 }
 function closeAllSheets(){ while (sheets.length) closeSheet(sheets[sheets.length - 1]); }
@@ -105,7 +105,7 @@ function bindInputs(root){
       while (np < inp.value.length && k < digitsBefore){ if (/[0-9,]/.test(inp.value[np])) k++; np++; }
       try { inp.setSelectionRange(np, np); } catch(e){}
     });
-    inp.addEventListener('focus', () => setTimeout(() => { try { inp.select(); } catch(e){} }, 10));
+    inp.addEventListener('focus', () => setTimeout(() => { if (inp._noSel) return; try { inp.select(); } catch(e){} }, 10));
   });
 }
 const val = (sel, root=document) => { const e = $(sel, root); return e ? e.value : ''; };
@@ -176,10 +176,34 @@ let currentTab = 'home';
 let firstHome = true;
 let lastHash = null;
 function go(h){ if (location.hash === h) render(); else location.hash = h; }
+/* Qayta chizishda yozilayotgan maydonni (fokus, kursor joyi) saqlab qolish */
+function grabFocus(view){
+  const a = document.activeElement;
+  if (!a || !view.contains(a) || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return null;
+  const all = $$('input,textarea', view);
+  let s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch(_){}
+  return {id: a.id, idx: all.indexOf(a), tag: a.tagName, ph: a.getAttribute('placeholder') || '', s, e};
+}
+function restoreFocus(view, f){
+  if (!f) return;
+  let el = f.id ? $('#' + CSS.escape(f.id), view) : null;
+  if (!el){ const all = $$('input,textarea', view); el = all[f.idx]; if (el && (el.getAttribute('placeholder') || '') !== f.ph) el = all.find(x => (x.getAttribute('placeholder') || '') === f.ph && x.tagName === f.tag) || null; }
+  if (!el || el.tagName !== f.tag) return;
+  el._noSel = true;
+  try { el.focus({preventScroll: true}); } catch(_){ el.focus(); }
+  if (f.s != null){ try { el.setSelectionRange(Math.min(f.s, el.value.length), Math.min(f.e, el.value.length)); } catch(_){} }
+  setTimeout(() => { el._noSel = false; }, 50);
+}
+/* Qidiruv: yozib bo‘lgach ro‘yxatni yangilash (kursor joyida qoladi) */
+let composing = false;
+document.addEventListener('compositionstart', () => { composing = true; });
+document.addEventListener('compositionend', () => { composing = false; });
+function searchRender(){ if (composing){ clearTimeout(window._srT); window._srT = setTimeout(searchRender, 250); return; } render(); }
 function render(){
   closeAllSheets();
   const h = (location.hash || '#/').slice(1) || '/';
   const same = h === lastHash, y = window.scrollY; lastHash = h;
+  const keep = same ? grabFocus($('#view')) : null;
   let res = null, tab = 'home';
   try {
     for (const r of routes){ const m = h.match(r.re); if (m){ res = r.fn(...m.slice(1).map(decodeURIComponent)); tab = r.tab; break; } }
@@ -194,6 +218,15 @@ function render(){
   bindInputs($('#view'));
   if (res.after) res.after();
   window.scrollTo(0, same ? y : 0);
+  restoreFocus($('#view'), keep);
+  if (!same) pageIn();
+}
+/* Sahifa almashganda yumshoq paydo bo‘lish */
+function pageIn(){
+  for (const el of [$('#view'), $('#top')]){
+    if (!el) continue;
+    el.classList.remove('page-in'); void el.offsetWidth; el.classList.add('page-in');
+  }
 }
 window.addEventListener('hashchange', render);
 
