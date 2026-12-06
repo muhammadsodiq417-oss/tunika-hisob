@@ -1,5 +1,5 @@
 /* Tunika Hisob — oflayn ishlash uchun service worker */
-const V = 'tunika-1.6.2-4ec3c42b';
+const V = 'tunika-1.6.3-18419e8a';
 const LIB = 'tunika-lib-10.12.2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 

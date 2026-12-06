@@ -662,7 +662,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.6.2';
+const APP_VER = '1.6.3';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -1260,14 +1260,24 @@ function bindInputs(root){
     const dec = () => inp.dataset.cur === 'som' ? 0 : inp.hasAttribute('data-money') ? 2 : (Number(inp.getAttribute('data-dec')) || 3);
     if (inp.value) inp.value = fmtInput(inp.value, dec());
     inp.addEventListener('input', () => {
-      const before = inp.value, pos = inp.selectionStart;
+      inp._typed = true;
+      // har xil klaviatura vergullari (iOS: "٫", "·", ".") -> ","
+      const before = inp.value.replace(/[.٫·]/g, ','), pos = inp.selectionStart;
+      const next = fmtInput(before, dec());
+      // qiymat o‘zgarmasa tegmaymiz: iPhone klaviaturasi chalg‘imaydi, vergul yo‘qolmaydi
+      if (next === inp.value) return;
       const digitsBefore = before.slice(0, pos).replace(/[^0-9,]/g, '').length;
-      inp.value = fmtInput(before, dec());
+      inp.value = next;
       let k = 0, np = 0;
-      while (np < inp.value.length && k < digitsBefore){ if (/[0-9,]/.test(inp.value[np])) k++; np++; }
+      while (np < next.length && k < digitsBefore){ if (/[0-9,]/.test(next[np])) k++; np++; }
       try { inp.setSelectionRange(np, np); } catch(e){}
     });
-    inp.addEventListener('focus', () => setTimeout(() => { if (inp._noSel) return; try { inp.select(); } catch(e){} }, 10));
+    // bosganda tayyor qiymat belgilanadi (ustidan yozish uchun) — faqat hali yozilmagan bo‘lsa
+    inp.addEventListener('focus', () => setTimeout(() => {
+      if (inp._noSel || inp._typed || !inp.value || document.activeElement !== inp) return;
+      try { inp.select(); } catch(e){}
+    }, 10));
+    inp.addEventListener('blur', () => { inp._typed = false; });
   });
 }
 const val = (sel, root=document) => { const e = $(sel, root); return e ? e.value : ''; };
@@ -1351,10 +1361,10 @@ function restoreFocus(view, f){
   let el = f.id ? $('#' + CSS.escape(f.id), view) : null;
   if (!el){ const all = $$('input,textarea', view); el = all[f.idx]; if (el && (el.getAttribute('placeholder') || '') !== f.ph) el = all.find(x => (x.getAttribute('placeholder') || '') === f.ph && x.tagName === f.tag) || null; }
   if (!el || el.tagName !== f.tag) return;
-  el._noSel = true;
+  el._noSel = true; el._typed = true;   // qayta chizilgan maydon: matn hech qachon to‘liq belgilanmaydi
   try { el.focus({preventScroll: true}); } catch(_){ el.focus(); }
   if (f.s != null){ try { el.setSelectionRange(Math.min(f.s, el.value.length), Math.min(f.e, el.value.length)); } catch(_){} }
-  setTimeout(() => { el._noSel = false; }, 50);
+  setTimeout(() => { el._noSel = false; }, 600);
 }
 /* Qidiruv: yozib bo‘lgach ro‘yxatni yangilash (kursor joyida qoladi) */
 let composing = false;
