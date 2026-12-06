@@ -54,15 +54,17 @@ function sheet(title, html, opts={}){
   sheets.push(obj);
   bd.onclick = () => obj.close();
   sh.querySelector('[data-close]').onclick = () => obj.close();
-  requestAnimationFrame(() => requestAnimationFrame(() => { bd.classList.add('show'); sh.classList.add('show'); }));
-  if (opts.focus){ setTimeout(() => { const f = sh.querySelector(opts.focus); if (f) f.focus(); }, 340); }
+  document.documentElement.style.setProperty('--sy', window.scrollY + 'px');
+  requestAnimationFrame(() => requestAnimationFrame(() => { bd.classList.add('show'); sh.classList.add('show'); document.body.classList.add('sheet-open'); }));
+  if (opts.focus){ setTimeout(() => { const f = sh.querySelector(opts.focus); if (f) f.focus(); }, 420); }
   return obj;
 }
 function closeSheet(obj){
   const i = sheets.indexOf(obj); if (i < 0) return;
   sheets.splice(i, 1);
   obj.el.classList.remove('show'); obj.bd.classList.remove('show');
-  setTimeout(() => { obj.el.remove(); obj.bd.remove(); }, 360);
+  if (!sheets.length) document.body.classList.remove('sheet-open');
+  setTimeout(() => { obj.el.remove(); obj.bd.remove(); }, 520);
   if (obj.onClose) obj.onClose();
 }
 function closeAllSheets(){ while (sheets.length) closeSheet(sheets[sheets.length - 1]); }
