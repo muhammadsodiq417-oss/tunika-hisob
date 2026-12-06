@@ -222,6 +222,34 @@ function render(){
   window.scrollTo(0, same ? y : 0);
   restoreFocus($('#view'), keep);
   if (!same) pageIn();
+  miniTop();
+}
+/* Scroll: katta sarlavha yig‘ilib, ixcham shisha sarlavha paydo bo‘ladi (iOS uslubi) */
+let _mt = null, _mtTick = false;
+function miniTop(){
+  if (!_mt){
+    _mt = document.createElement('div'); _mt.className = 'mini-top'; _mt.setAttribute('aria-hidden', 'true');
+    document.body.append(_mt);
+    _mt.addEventListener('click', e => { if (e.target.closest('.mt-title')) window.scrollTo({top: 0, behavior: 'smooth'}); });
+    window.addEventListener('scroll', () => { if (!_mtTick){ _mtTick = true; requestAnimationFrame(scrollFx); } }, {passive: true});
+    window.addEventListener('resize', scrollFx, {passive: true});
+  }
+  const top = $('#top'), t = top && $('.page-title', top);
+  const back = top && $('.top-row > a.icon-btn[aria-label="Orqaga"]', top);
+  const btns = top ? $$('.top-row > .icon-btn', top).filter(b => b !== back) : [];
+  const right = btns[btns.length - 1];
+  _mt.innerHTML = (back ? `<a class="icon-btn" href="${esc(back.getAttribute('href'))}" aria-label="Orqaga">${back.innerHTML}</a>` : '')
+    + (t ? `<div class="mt-title">${esc(t.textContent)}</div>` : `<div class="mt-title brand-t">TUNIKA</div>`);
+  if (right){ const b = right.cloneNode(true); b.classList.add('r'); b.removeAttribute('onclick'); b.removeAttribute('id'); if (b.tagName !== 'A') b.addEventListener('click', () => right.click()); _mt.append(b); }
+  scrollFx();
+}
+function scrollFx(){
+  _mtTick = false;
+  const top = $('#top'); if (!top || !_mt) return;
+  const h = top.offsetHeight || 1, y = Math.max(0, window.scrollY);
+  document.documentElement.style.setProperty('--hp', Math.min(1, y / (h * .75)).toFixed(3));
+  const show = y > h - 64;
+  if (show !== _mt._s){ _mt._s = show; _mt.classList.toggle('show', show); _mt.setAttribute('aria-hidden', show ? 'false' : 'true'); }
 }
 /* Sahifa almashganda yumshoq paydo bo‘lish */
 function pageIn(){
