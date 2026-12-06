@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Tunika Hisob</title>
 <meta name="description" content="Tunika va profil savdosi uchun hisob-kitob: mijozlar, nasiya, zavod qarzlari, foyda">
 <meta name="theme-color" content="#353B41">
@@ -50,6 +50,11 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
+/* ilovadek barqaror ekran: yonga siljimaydi, kattalashmaydi, cho‘zilib-qaytmaydi */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;overscroll-behavior:none;background:var(--zinc)}
+body{overscroll-behavior:none;touch-action:manipulation;width:100%;position:relative}
+/* clip scroll-konteyner yaratmaydi — window scroll va view() animatsiyalari buzilmaydi */
+@supports (overflow:clip){ body,#app{overflow-x:clip} }
 body{
   font-family:var(--f-ui);font-size:16px;line-height:1.45;color:var(--ink);
   background:var(--zinc);
@@ -454,13 +459,12 @@ html{-webkit-tap-highlight-color:transparent}
   --glass-blur:saturate(180%) blur(22px);
 }
 /* fonda yumshoq rangli nur — shisha orqasida “jonli” ko‘rinish */
-body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:none;
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:
     radial-gradient(40vmax 30vmax at 12% 18%,rgba(242,177,5,.16),transparent 70%),
     radial-gradient(45vmax 35vmax at 92% 30%,rgba(23,73,138,.13),transparent 70%),
-    radial-gradient(40vmax 30vmax at 40% 95%,rgba(22,112,78,.10),transparent 70%);
-  animation:aurora 24s ease-in-out infinite alternate}
-@keyframes aurora{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-3vmax,2vmax,0) scale(1.08)}}
+    radial-gradient(40vmax 30vmax at 40% 95%,rgba(22,112,78,.10),transparent 70%)}
+/* (v1.6.1) fon harakati olib tashlandi: scroll paytida telefon protsessorini band qilmasin */
 
 /* kartalar: yarim shaffof + yorug‘ qirra */
 .panel{background:rgba(250,251,252,.78);border-color:rgba(255,255,255,.7);
@@ -544,21 +548,21 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
 
 /* ===== v1.5 "Yuk ortish": qatorlar konveyerdagi yukdek kirib keladi,
    yuqorida esa orqaga ag‘darilib, taxlanib mashinaga ortiladi ===== */
+/* (v1.6.1) faqat vertikal harakat — sahifa hech qachon yonga kengaymaydi */
 @keyframes cargo{
-  entry 0%  {opacity:0;transform:perspective(800px) translate3d(46px,34px,0) rotateY(-18deg) rotateZ(2.5deg) scale(.9)}
-  entry 60% {opacity:1;transform:perspective(800px) translate3d(-4px,-4px,0) rotateY(3deg) rotateZ(-.4deg) scale(1.015)}
-  entry 85% {transform:perspective(800px) translate3d(1px,1px,0) scale(.997)}
+  entry 0%  {opacity:0;transform:perspective(900px) translate3d(0,26px,0) rotateX(-14deg) scale(.96)}
+  entry 70% {opacity:1;transform:perspective(900px) translate3d(0,-2px,0) rotateX(1deg) scale(1)}
   entry 100%{opacity:1;transform:none}
-  exit 0%   {opacity:1;transform:none;filter:none}
-  exit 35%  {opacity:1;transform:perspective(600px) translate3d(0,0,0) rotateX(8deg) scale(.985)}
-  exit 100% {opacity:0;transform:perspective(600px) translate3d(0,-10px,-40px) rotateX(78deg) scaleX(.86);filter:brightness(.6)}
+  exit 0%   {opacity:1;transform:none}
+  exit 40%  {opacity:1;transform:perspective(700px) rotateX(6deg) scale(.99)}
+  exit 100% {opacity:0;transform:perspective(700px) translate3d(0,-8px,0) rotateX(55deg) scale(.94)}
 }
 @supports (animation-timeline: view()){
   @media (max-width:979px){
     #view .row,#view .line,#view .split > *,#view .sec{
       animation:cargo linear both;
       animation-timeline:view(block calc(env(safe-area-inset-top,0px) + 52px) 88px);
-      transform-origin:50% 0;backface-visibility:hidden}
+      transform-origin:50% 50%;backface-visibility:hidden}
     /* overflow:hidden scroll-konteyner yaratadi va view() ni buzadi; clip esa yaratmaydi */
     #view .panel{overflow:clip}
     body.sheet-open #app{overflow:clip}
@@ -567,7 +571,7 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
 /* eski brauzerlar (masalan, iOS 26 dan oldingi Safari): JS bilan kirish animatsiyasi */
 @supports not (animation-timeline: view()){
   @media (max-width:979px){
-    #view .cg{opacity:0;transform:perspective(800px) translate3d(40px,28px,0) rotateY(-16deg) rotateZ(2deg) scale(.92)}
+    #view .cg{opacity:0;transform:perspective(900px) translate3d(0,26px,0) rotateX(-14deg) scale(.96)}
     #view .cg.cg-in{opacity:1;transform:none;transition:transform .75s var(--spring) var(--cd,0ms),opacity .4s ease var(--cd,0ms)}
   }
 }
@@ -655,7 +659,7 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.6.0';
+const APP_VER = '1.6.1';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
