@@ -522,18 +522,52 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
 .mini-top .icon-btn.r{left:auto;right:6px}
 @media (min-width:980px){ .mini-top{display:none} }
 
-/* qatorlar ekranga kirganda yoyiladi, yuqoridan chiqayotganda taxlanib yig‘iladi */
-@keyframes rowIn{from{opacity:0;transform:translate3d(0,18px,0) scale(.96)}to{opacity:1;transform:none}}
-@keyframes rowOut{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(0,-6px,0) scale(.9);filter:blur(1.5px)}}
+/* ===== v1.5 "Yuk ortish": qatorlar konveyerdagi yukdek kirib keladi,
+   yuqorida esa orqaga ag‘darilib, taxlanib mashinaga ortiladi ===== */
+@keyframes cargo{
+  entry 0%  {opacity:0;transform:perspective(800px) translate3d(46px,34px,0) rotateY(-18deg) rotateZ(2.5deg) scale(.9)}
+  entry 60% {opacity:1;transform:perspective(800px) translate3d(-4px,-4px,0) rotateY(3deg) rotateZ(-.4deg) scale(1.015)}
+  entry 85% {transform:perspective(800px) translate3d(1px,1px,0) scale(.997)}
+  entry 100%{opacity:1;transform:none}
+  exit 0%   {opacity:1;transform:none;filter:none}
+  exit 35%  {opacity:1;transform:perspective(600px) translate3d(0,0,0) rotateX(8deg) scale(.985)}
+  exit 100% {opacity:0;transform:perspective(600px) translate3d(0,-10px,-40px) rotateX(78deg) scaleX(.86);filter:brightness(.6)}
+}
 @supports (animation-timeline: view()){
   @media (max-width:979px){
     #view .row,#view .line,#view .split > *,#view .sec{
-      animation:rowIn linear both,rowOut linear both;
-      animation-timeline:view(),view();
-      animation-range:entry 0% entry 85%,exit-crossing 55% exit-crossing 100%;
-      transform-origin:50% 100%}
+      animation:cargo linear both;
+      animation-timeline:view(block calc(env(safe-area-inset-top,0px) + 52px) 88px);
+      transform-origin:50% 0;backface-visibility:hidden}
+    /* overflow:hidden scroll-konteyner yaratadi va view() ni buzadi; clip esa yaratmaydi */
+    #view .panel{overflow:clip}
+    body.sheet-open #app{overflow:clip}
   }
 }
+/* eski brauzerlar (masalan, iOS 26 dan oldingi Safari): JS bilan kirish animatsiyasi */
+@supports not (animation-timeline: view()){
+  @media (max-width:979px){
+    #view .cg{opacity:0;transform:perspective(800px) translate3d(40px,28px,0) rotateY(-16deg) rotateZ(2deg) scale(.92)}
+    #view .cg.cg-in{opacity:1;transform:none;transition:transform .75s var(--spring) var(--cd,0ms),opacity .4s ease var(--cd,0ms)}
+  }
+}
+/* ixcham sarlavhadagi yuk mashinasi: scroll bo‘yicha yuradi, kuzovi to‘lib boradi */
+.mini-top .mt-road{position:absolute;left:58px;right:58px;bottom:3px;height:16px;pointer-events:none}
+.mini-top .mt-road::before{content:"";position:absolute;left:0;right:0;bottom:1px;height:1px;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 6px,transparent 6px 11px)}
+.mini-top .mt-truck{position:absolute;bottom:0;left:calc(var(--sp,0) * (100% - 30px));width:30px;height:16px;
+  transform:translate3d(0,calc(var(--hop,0) * -1.5px),0);transition:transform .12s ease-out}
+.mini-top .mt-truck svg{width:30px;height:16px;display:block;overflow:visible}
+.mt-truck .cab{fill:var(--yellow)}
+.mt-truck .bed{fill:#9AA5AE}
+.mt-truck .win{fill:rgba(30,35,40,.75)}
+.mt-truck .wh{fill:#1F2428;stroke:#C9D1D7;stroke-width:1}
+.mt-truck .ld{fill:#C8D3DB;stroke:rgba(0,0,0,.25);stroke-width:.5;transform-box:fill-box;transform-origin:50% 100%;
+  transition:transform .35s var(--spring),opacity .25s ease}
+.mt-truck .ld1{transform:scaleY(min(1,max(0,var(--sp,0) * 3)))}
+.mt-truck .ld2{transform:scaleY(min(1,max(0,var(--sp,0) * 3 - 1)))}
+.mt-truck .ld3{transform:scaleY(min(1,max(0,var(--sp,0) * 3 - 2)))}
+.mini-top.show .mt-title{margin-bottom:10px}
 
 /* backdrop-filter ishlamaydigan eski brauzerlar uchun — to‘q fon */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
@@ -545,6 +579,7 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
   body::before{animation:none}
   body.sheet-open #app{transform:none}
   *{transition:none!important;animation:none!important}
+  #view .cg{opacity:1!important;transform:none!important}
 }
 
 /* Print: faqat chek */

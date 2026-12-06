@@ -2,7 +2,7 @@
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.4.0';
+const APP_VER = '1.5.0';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -38,10 +38,15 @@ const METHODS = {naqd:'Naqd', karta:'Karta', otkazma:'O‘tkazma'};
 const EXP_CATS = ['Transport','Yuk tushirish','Ijara','Kommunal','Telefon/internet','Soliq','Boshqa'];
 
 const DEFAULT_SMS = {
-  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} $ ({summa_som} so'm). To'landi: {tolandi} $. Umumiy qarzingiz: {jami_qarz} $ ({jami_qarz_som} so'm). Rahmat! Tel: {tel}",
-  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} $ ({jami_qarz_som} so'm, kurs {kurs}). Iltimos, to'lovni amalga oshiring. Tel: {tel}",
-  pay:  "{dokon}: Hurmatli {ism}, {summa} $ ({summa_som} so'm) to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} $. Rahmat!",
+  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} $. To'landi: {tolandi} $. Umumiy qarzingiz: {jami_qarz} $. Rahmat! Tel: {tel}",
+  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} $. Iltimos, to'lovni amalga oshiring. Tel: {tel}",
+  pay:  "{dokon}: Hurmatli {ism}, {summa} $ to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} $. Rahmat!",
 };
+// SMS faqat dollarda: so‘m qismlarini olib tashlash
+const smsNoSom = t => String(t || '')
+  .replace(/\s*\([^()]*(so['‘’ʻ]m|_som\}|\{kurs\})[^()]*\)/gi, '')
+  .replace(/\s*\{\w+_som\}\s*(so['‘’ʻ]m)?/gi, '')
+  .replace(/,?\s*kurs\s*\{kurs\}/gi, '');
 
 function freshDB(){
   return {
@@ -214,6 +219,7 @@ function migrate(d){
   const out = Object.assign(base, d || {});
   out.settings = Object.assign(freshDB().settings, (d && d.settings) || {});
   out.settings.sms = Object.assign({...DEFAULT_SMS}, out.settings.sms || {});
+  for (const k of ['sale','debt','pay']) out.settings.sms[k] = smsNoSom(out.settings.sms[k]);
   for (const k of ['products','clients','suppliers','sales','payments','purchases','supPayments','expenses','adjustments'])
     if (!Array.isArray(out[k])) out[k] = [];
   return out;
@@ -460,8 +466,7 @@ const lowStock = () => DB.products.filter(p => !p.archived && (p.stock <= 0 || (
 
 /* ---------- SMS ---------- */
 function smsText(tpl, vars){
-  let t = String(tpl || '');
-  if (!(RATE() > 0)) t = t.replace(/\s*\([^)]*so['‘]m[^)]*\)/g, '');   // kurs yo‘q bo‘lsa so‘m qavslari olib tashlanadi
+  let t = smsNoSom(tpl);   // SMS faqat dollarda
   const v = Object.assign({dokon: DB.settings.shop || 'Tunika', tel: fPhone(DB.settings.phone) || '', kurs: group(String(RATE()), ' ')}, vars);
   t = t.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? String(v[k]) : '');
   // SMS arzon bo‘lishi uchun (lotin, 160 belgi): maxsus belgilarni oddiyiga

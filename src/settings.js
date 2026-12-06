@@ -23,7 +23,7 @@ route('/settings', function viewSettings(){
 
     <div class="sec"><h2>SMS matnlari</h2><button class="link" onclick="App.resetSms()">Asliga qaytarish</button></div>
     <div class="panel pad">
-      <p class="small muted" style="margin-top:0">O‘rniga qo‘yiladi: {ism} {summa} {tolandi} {qarz} {jami_qarz} {muddat} {sana} {dokon} {tel} {kurs}. So‘mdagisi: {summa_som} {tolandi_som} {qarz_som} {jami_qarz_som}</p>
+      <p class="small muted" style="margin-top:0">O‘rniga qo‘yiladi: {ism} {summa} {tolandi} {qarz} {jami_qarz} {muddat} {sana} {dokon} {tel}. SMS faqat dollarda ($) yuboriladi.</p>
       <label class="field"><span>Sotuvdan keyin</span><textarea class="inp" rows="3" onchange="DB.settings.sms.sale=this.value;commit('Saqlandi')">${esc(st.sms.sale)}</textarea></label>
       <label class="field"><span>Qarz eslatmasi</span><textarea class="inp" rows="3" onchange="DB.settings.sms.debt=this.value;commit('Saqlandi')">${esc(st.sms.debt)}</textarea></label>
       <label class="field" style="margin:0"><span>To‘lov qabul qilinganda</span><textarea class="inp" rows="3" onchange="DB.settings.sms.pay=this.value;commit('Saqlandi')">${esc(st.sms.pay)}</textarea></label>

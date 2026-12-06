@@ -542,18 +542,52 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
 .mini-top .icon-btn.r{left:auto;right:6px}
 @media (min-width:980px){ .mini-top{display:none} }
 
-/* qatorlar ekranga kirganda yoyiladi, yuqoridan chiqayotganda taxlanib yig‘iladi */
-@keyframes rowIn{from{opacity:0;transform:translate3d(0,18px,0) scale(.96)}to{opacity:1;transform:none}}
-@keyframes rowOut{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(0,-6px,0) scale(.9);filter:blur(1.5px)}}
+/* ===== v1.5 "Yuk ortish": qatorlar konveyerdagi yukdek kirib keladi,
+   yuqorida esa orqaga ag‘darilib, taxlanib mashinaga ortiladi ===== */
+@keyframes cargo{
+  entry 0%  {opacity:0;transform:perspective(800px) translate3d(46px,34px,0) rotateY(-18deg) rotateZ(2.5deg) scale(.9)}
+  entry 60% {opacity:1;transform:perspective(800px) translate3d(-4px,-4px,0) rotateY(3deg) rotateZ(-.4deg) scale(1.015)}
+  entry 85% {transform:perspective(800px) translate3d(1px,1px,0) scale(.997)}
+  entry 100%{opacity:1;transform:none}
+  exit 0%   {opacity:1;transform:none;filter:none}
+  exit 35%  {opacity:1;transform:perspective(600px) translate3d(0,0,0) rotateX(8deg) scale(.985)}
+  exit 100% {opacity:0;transform:perspective(600px) translate3d(0,-10px,-40px) rotateX(78deg) scaleX(.86);filter:brightness(.6)}
+}
 @supports (animation-timeline: view()){
   @media (max-width:979px){
     #view .row,#view .line,#view .split > *,#view .sec{
-      animation:rowIn linear both,rowOut linear both;
-      animation-timeline:view(),view();
-      animation-range:entry 0% entry 85%,exit-crossing 55% exit-crossing 100%;
-      transform-origin:50% 100%}
+      animation:cargo linear both;
+      animation-timeline:view(block calc(env(safe-area-inset-top,0px) + 52px) 88px);
+      transform-origin:50% 0;backface-visibility:hidden}
+    /* overflow:hidden scroll-konteyner yaratadi va view() ni buzadi; clip esa yaratmaydi */
+    #view .panel{overflow:clip}
+    body.sheet-open #app{overflow:clip}
   }
 }
+/* eski brauzerlar (masalan, iOS 26 dan oldingi Safari): JS bilan kirish animatsiyasi */
+@supports not (animation-timeline: view()){
+  @media (max-width:979px){
+    #view .cg{opacity:0;transform:perspective(800px) translate3d(40px,28px,0) rotateY(-16deg) rotateZ(2deg) scale(.92)}
+    #view .cg.cg-in{opacity:1;transform:none;transition:transform .75s var(--spring) var(--cd,0ms),opacity .4s ease var(--cd,0ms)}
+  }
+}
+/* ixcham sarlavhadagi yuk mashinasi: scroll bo‘yicha yuradi, kuzovi to‘lib boradi */
+.mini-top .mt-road{position:absolute;left:58px;right:58px;bottom:3px;height:16px;pointer-events:none}
+.mini-top .mt-road::before{content:"";position:absolute;left:0;right:0;bottom:1px;height:1px;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 6px,transparent 6px 11px)}
+.mini-top .mt-truck{position:absolute;bottom:0;left:calc(var(--sp,0) * (100% - 30px));width:30px;height:16px;
+  transform:translate3d(0,calc(var(--hop,0) * -1.5px),0);transition:transform .12s ease-out}
+.mini-top .mt-truck svg{width:30px;height:16px;display:block;overflow:visible}
+.mt-truck .cab{fill:var(--yellow)}
+.mt-truck .bed{fill:#9AA5AE}
+.mt-truck .win{fill:rgba(30,35,40,.75)}
+.mt-truck .wh{fill:#1F2428;stroke:#C9D1D7;stroke-width:1}
+.mt-truck .ld{fill:#C8D3DB;stroke:rgba(0,0,0,.25);stroke-width:.5;transform-box:fill-box;transform-origin:50% 100%;
+  transition:transform .35s var(--spring),opacity .25s ease}
+.mt-truck .ld1{transform:scaleY(min(1,max(0,var(--sp,0) * 3)))}
+.mt-truck .ld2{transform:scaleY(min(1,max(0,var(--sp,0) * 3 - 1)))}
+.mt-truck .ld3{transform:scaleY(min(1,max(0,var(--sp,0) * 3 - 2)))}
+.mini-top.show .mt-title{margin-bottom:10px}
 
 /* backdrop-filter ishlamaydigan eski brauzerlar uchun — to‘q fon */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
@@ -565,6 +599,7 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
   body::before{animation:none}
   body.sheet-open #app{transform:none}
   *{transition:none!important;animation:none!important}
+  #view .cg{opacity:1!important;transform:none!important}
 }
 
 /* Print: faqat chek */
@@ -602,7 +637,7 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.4.0';
+const APP_VER = '1.5.0';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -638,10 +673,15 @@ const METHODS = {naqd:'Naqd', karta:'Karta', otkazma:'O‘tkazma'};
 const EXP_CATS = ['Transport','Yuk tushirish','Ijara','Kommunal','Telefon/internet','Soliq','Boshqa'];
 
 const DEFAULT_SMS = {
-  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} $ ({summa_som} so'm). To'landi: {tolandi} $. Umumiy qarzingiz: {jami_qarz} $ ({jami_qarz_som} so'm). Rahmat! Tel: {tel}",
-  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} $ ({jami_qarz_som} so'm, kurs {kurs}). Iltimos, to'lovni amalga oshiring. Tel: {tel}",
-  pay:  "{dokon}: Hurmatli {ism}, {summa} $ ({summa_som} so'm) to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} $. Rahmat!",
+  sale: "{dokon}: Hurmatli {ism}, xaridingiz {summa} $. To'landi: {tolandi} $. Umumiy qarzingiz: {jami_qarz} $. Rahmat! Tel: {tel}",
+  debt: "{dokon}: Hurmatli {ism}, sizning qarzingiz {jami_qarz} $. Iltimos, to'lovni amalga oshiring. Tel: {tel}",
+  pay:  "{dokon}: Hurmatli {ism}, {summa} $ to'lovingiz qabul qilindi. Qolgan qarz: {jami_qarz} $. Rahmat!",
 };
+// SMS faqat dollarda: so‘m qismlarini olib tashlash
+const smsNoSom = t => String(t || '')
+  .replace(/\s*\([^()]*(so['‘’ʻ]m|_som\}|\{kurs\})[^()]*\)/gi, '')
+  .replace(/\s*\{\w+_som\}\s*(so['‘’ʻ]m)?/gi, '')
+  .replace(/,?\s*kurs\s*\{kurs\}/gi, '');
 
 function freshDB(){
   return {
@@ -814,6 +854,7 @@ function migrate(d){
   const out = Object.assign(base, d || {});
   out.settings = Object.assign(freshDB().settings, (d && d.settings) || {});
   out.settings.sms = Object.assign({...DEFAULT_SMS}, out.settings.sms || {});
+  for (const k of ['sale','debt','pay']) out.settings.sms[k] = smsNoSom(out.settings.sms[k]);
   for (const k of ['products','clients','suppliers','sales','payments','purchases','supPayments','expenses','adjustments'])
     if (!Array.isArray(out[k])) out[k] = [];
   return out;
@@ -1060,8 +1101,7 @@ const lowStock = () => DB.products.filter(p => !p.archived && (p.stock <= 0 || (
 
 /* ---------- SMS ---------- */
 function smsText(tpl, vars){
-  let t = String(tpl || '');
-  if (!(RATE() > 0)) t = t.replace(/\s*\([^)]*so['‘]m[^)]*\)/g, '');   // kurs yo‘q bo‘lsa so‘m qavslari olib tashlanadi
+  let t = smsNoSom(tpl);   // SMS faqat dollarda
   const v = Object.assign({dokon: DB.settings.shop || 'Tunika', tel: fPhone(DB.settings.phone) || '', kurs: group(String(RATE()), ' ')}, vars);
   t = t.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? String(v[k]) : '');
   // SMS arzon bo‘lishi uchun (lotin, 160 belgi): maxsus belgilarni oddiyiga
@@ -1318,6 +1358,24 @@ function render(){
   restoreFocus($('#view'), keep);
   if (!same) pageIn();
   miniTop();
+  cargoFx();
+}
+/* Eski brauzerlar uchun: pastdagi qatorlar ekranga kirganda yukdek kirib keladi */
+let _cgIO = null;
+function cargoFx(){
+  if (!('IntersectionObserver' in window) || (window.CSS && CSS.supports('animation-timeline: view()'))) return;
+  if (window.innerWidth > 979 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!_cgIO) _cgIO = new IntersectionObserver(es => {
+    let i = 0;
+    for (const e of es) if (e.isIntersecting){
+      e.target.style.setProperty('--cd', Math.min(i++, 5) * 55 + 'ms');
+      e.target.classList.add('cg-in'); _cgIO.unobserve(e.target);
+    }
+  }, {rootMargin: '0px 0px -30px 0px'});
+  _cgIO.disconnect();
+  const vh = window.innerHeight;
+  for (const el of $$('#view .row, #view .line, #view .split > *, #view .sec'))
+    if (el.getBoundingClientRect().top > vh){ el.classList.add('cg'); _cgIO.observe(el); }
 }
 /* Scroll: katta sarlavha yig‘ilib, ixcham shisha sarlavha paydo bo‘ladi (iOS uslubi) */
 let _mt = null, _mtTick = false;
@@ -1334,7 +1392,11 @@ function miniTop(){
   const btns = top ? $$('.top-row > .icon-btn', top).filter(b => b !== back) : [];
   const right = btns[btns.length - 1];
   _mt.innerHTML = (back ? `<a class="icon-btn" href="${esc(back.getAttribute('href'))}" aria-label="Orqaga">${back.innerHTML}</a>` : '')
-    + (t ? `<div class="mt-title">${esc(t.textContent)}</div>` : `<div class="mt-title brand-t">TUNIKA</div>`);
+    + (t ? `<div class="mt-title">${esc(t.textContent)}</div>` : `<div class="mt-title brand-t">TUNIKA</div>`)
+    + `<div class="mt-road"><i class="mt-truck"><svg viewBox="0 0 30 16" aria-hidden="true">
+        <rect class="ld ld1" x="2" y="7.5" width="16" height="3" rx=".6"/><rect class="ld ld2" x="2.5" y="4.5" width="15" height="3" rx=".6"/><rect class="ld ld3" x="3" y="1.5" width="14" height="3" rx=".6"/>
+        <rect class="bed" x="1" y="10.5" width="18" height="2" rx=".5"/><path class="cab" d="M19 5h5.2l4.3 4.4V12.5H19z"/><path class="win" d="M20.4 6.2h3.3l2.9 3H20.4z"/>
+        <circle class="wh" cx="6" cy="13.3" r="2.1"/><circle class="wh" cx="23.5" cy="13.3" r="2.1"/></svg></i></div>`;
   if (right){ const b = right.cloneNode(true); b.classList.add('r'); b.removeAttribute('onclick'); b.removeAttribute('id'); if (b.tagName !== 'A') b.addEventListener('click', () => right.click()); _mt.append(b); }
   scrollFx();
 }
@@ -1342,7 +1404,10 @@ function scrollFx(){
   _mtTick = false;
   const top = $('#top'); if (!top || !_mt) return;
   const h = top.offsetHeight || 1, y = Math.max(0, window.scrollY);
-  document.documentElement.style.setProperty('--hp', Math.min(1, y / (h * .75)).toFixed(3));
+  const R = document.documentElement.style, max = document.documentElement.scrollHeight - window.innerHeight;
+  R.setProperty('--hp', Math.min(1, y / (h * .75)).toFixed(3));
+  R.setProperty('--sp', (max > 0 ? Math.min(1, y / max) : 0).toFixed(3));
+  R.setProperty('--hop', Math.floor(y / 36) % 2);
   const show = y > h - 64;
   if (show !== _mt._s){ _mt._s = show; _mt.classList.toggle('show', show); _mt.setAttribute('aria-hidden', show ? 'false' : 'true'); }
 }
@@ -2500,7 +2565,7 @@ route('/settings', function viewSettings(){
 
     <div class="sec"><h2>SMS matnlari</h2><button class="link" onclick="App.resetSms()">Asliga qaytarish</button></div>
     <div class="panel pad">
-      <p class="small muted" style="margin-top:0">O‘rniga qo‘yiladi: {ism} {summa} {tolandi} {qarz} {jami_qarz} {muddat} {sana} {dokon} {tel} {kurs}. So‘mdagisi: {summa_som} {tolandi_som} {qarz_som} {jami_qarz_som}</p>
+      <p class="small muted" style="margin-top:0">O‘rniga qo‘yiladi: {ism} {summa} {tolandi} {qarz} {jami_qarz} {muddat} {sana} {dokon} {tel}. SMS faqat dollarda ($) yuboriladi.</p>
       <label class="field"><span>Sotuvdan keyin</span><textarea class="inp" rows="3" onchange="DB.settings.sms.sale=this.value;commit('Saqlandi')">${esc(st.sms.sale)}</textarea></label>
       <label class="field"><span>Qarz eslatmasi</span><textarea class="inp" rows="3" onchange="DB.settings.sms.debt=this.value;commit('Saqlandi')">${esc(st.sms.debt)}</textarea></label>
       <label class="field" style="margin:0"><span>To‘lov qabul qilinganda</span><textarea class="inp" rows="3" onchange="DB.settings.sms.pay=this.value;commit('Saqlandi')">${esc(st.sms.pay)}</textarea></label>

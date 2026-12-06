@@ -223,6 +223,24 @@ function render(){
   restoreFocus($('#view'), keep);
   if (!same) pageIn();
   miniTop();
+  cargoFx();
+}
+/* Eski brauzerlar uchun: pastdagi qatorlar ekranga kirganda yukdek kirib keladi */
+let _cgIO = null;
+function cargoFx(){
+  if (!('IntersectionObserver' in window) || (window.CSS && CSS.supports('animation-timeline: view()'))) return;
+  if (window.innerWidth > 979 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!_cgIO) _cgIO = new IntersectionObserver(es => {
+    let i = 0;
+    for (const e of es) if (e.isIntersecting){
+      e.target.style.setProperty('--cd', Math.min(i++, 5) * 55 + 'ms');
+      e.target.classList.add('cg-in'); _cgIO.unobserve(e.target);
+    }
+  }, {rootMargin: '0px 0px -30px 0px'});
+  _cgIO.disconnect();
+  const vh = window.innerHeight;
+  for (const el of $$('#view .row, #view .line, #view .split > *, #view .sec'))
+    if (el.getBoundingClientRect().top > vh){ el.classList.add('cg'); _cgIO.observe(el); }
 }
 /* Scroll: katta sarlavha yig‘ilib, ixcham shisha sarlavha paydo bo‘ladi (iOS uslubi) */
 let _mt = null, _mtTick = false;
@@ -239,7 +257,11 @@ function miniTop(){
   const btns = top ? $$('.top-row > .icon-btn', top).filter(b => b !== back) : [];
   const right = btns[btns.length - 1];
   _mt.innerHTML = (back ? `<a class="icon-btn" href="${esc(back.getAttribute('href'))}" aria-label="Orqaga">${back.innerHTML}</a>` : '')
-    + (t ? `<div class="mt-title">${esc(t.textContent)}</div>` : `<div class="mt-title brand-t">TUNIKA</div>`);
+    + (t ? `<div class="mt-title">${esc(t.textContent)}</div>` : `<div class="mt-title brand-t">TUNIKA</div>`)
+    + `<div class="mt-road"><i class="mt-truck"><svg viewBox="0 0 30 16" aria-hidden="true">
+        <rect class="ld ld1" x="2" y="7.5" width="16" height="3" rx=".6"/><rect class="ld ld2" x="2.5" y="4.5" width="15" height="3" rx=".6"/><rect class="ld ld3" x="3" y="1.5" width="14" height="3" rx=".6"/>
+        <rect class="bed" x="1" y="10.5" width="18" height="2" rx=".5"/><path class="cab" d="M19 5h5.2l4.3 4.4V12.5H19z"/><path class="win" d="M20.4 6.2h3.3l2.9 3H20.4z"/>
+        <circle class="wh" cx="6" cy="13.3" r="2.1"/><circle class="wh" cx="23.5" cy="13.3" r="2.1"/></svg></i></div>`;
   if (right){ const b = right.cloneNode(true); b.classList.add('r'); b.removeAttribute('onclick'); b.removeAttribute('id'); if (b.tagName !== 'A') b.addEventListener('click', () => right.click()); _mt.append(b); }
   scrollFx();
 }
@@ -247,7 +269,10 @@ function scrollFx(){
   _mtTick = false;
   const top = $('#top'); if (!top || !_mt) return;
   const h = top.offsetHeight || 1, y = Math.max(0, window.scrollY);
-  document.documentElement.style.setProperty('--hp', Math.min(1, y / (h * .75)).toFixed(3));
+  const R = document.documentElement.style, max = document.documentElement.scrollHeight - window.innerHeight;
+  R.setProperty('--hp', Math.min(1, y / (h * .75)).toFixed(3));
+  R.setProperty('--sp', (max > 0 ? Math.min(1, y / max) : 0).toFixed(3));
+  R.setProperty('--hop', Math.floor(y / 36) % 2);
   const show = y > h - 64;
   if (show !== _mt._s){ _mt._s = show; _mt.classList.toggle('show', show); _mt.setAttribute('aria-hidden', show ? 'false' : 'true'); }
 }
