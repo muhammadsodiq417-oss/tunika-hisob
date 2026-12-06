@@ -31,7 +31,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 /* ilovadek barqaror ekran: yonga siljimaydi, kattalashmaydi, cho‘zilib-qaytmaydi */
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;overscroll-behavior:none;background:var(--zinc)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;overscroll-behavior:none;background:#353B41}
+/* soat/batareya turgan joy (status bar) doim to‘q — kulrang chiziq chiqmaydi */
+.status-fill{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#353B41;z-index:60;pointer-events:none}
 body{overscroll-behavior:none;touch-action:manipulation;width:100%;position:relative}
 /* clip scroll-konteyner yaratmaydi — window scroll va view() animatsiyalari buzilmaydi */
 @supports (overflow:clip){ body,#app{overflow-x:clip} }

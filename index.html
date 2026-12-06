@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Tunika Hisob</title>
 <meta name="description" content="Tunika va profil savdosi uchun hisob-kitob: mijozlar, nasiya, zavod qarzlari, foyda">
 <meta name="theme-color" content="#353B41">
@@ -51,7 +51,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 /* ilovadek barqaror ekran: yonga siljimaydi, kattalashmaydi, cho‘zilib-qaytmaydi */
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;overscroll-behavior:none;background:var(--zinc)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;overscroll-behavior:none;background:#353B41}
+/* soat/batareya turgan joy (status bar) doim to‘q — kulrang chiziq chiqmaydi */
+.status-fill{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#353B41;z-index:60;pointer-events:none}
 body{overscroll-behavior:none;touch-action:manipulation;width:100%;position:relative}
 /* clip scroll-konteyner yaratmaydi — window scroll va view() animatsiyalari buzilmaydi */
 @supports (overflow:clip){ body,#app{overflow-x:clip} }
@@ -635,6 +637,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 </style>
 </head>
 <body>
+<div class="status-fill" aria-hidden="true"></div>
 <div class="app" id="app">
   <nav class="tabbar" aria-label="Asosiy bo‘limlar"><div class="tabbar-in">
     <a class="tab" data-tab="home" href="#/"><i data-ic="home"></i>Asosiy</a>
@@ -659,7 +662,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.6.1';
+const APP_VER = '1.6.2';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
