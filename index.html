@@ -589,6 +589,24 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
 .mt-truck .ld3{transform:scaleY(min(1,max(0,var(--sp,0) * 3 - 2)))}
 .mini-top.show .mt-title{margin-bottom:10px}
 
+/* Chekni fayl qilib yuborish (v1.6) */
+.share-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
+.share-opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px 14px;border-radius:18px;
+  border:1px solid var(--line);background:var(--white);color:var(--ink);font:inherit;cursor:pointer;text-align:center;
+  transition:transform .35s var(--spring),box-shadow .25s ease,opacity .25s ease}
+.share-opt:active{transform:scale(.94)}
+.share-opt[disabled]{opacity:.45;cursor:progress}
+.share-opt b{font-size:14px}
+.share-opt small{font-size:11.5px;color:var(--ink-2);line-height:1.25}
+.so-ic{width:46px;height:54px;border-radius:8px 16px 8px 8px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;letter-spacing:.03em;
+  margin-bottom:4px;box-shadow:0 8px 18px -10px rgba(0,0,0,.45)}
+.so-pdf{background:linear-gradient(160deg,#E5483B,#B3261E)}
+.so-doc{background:linear-gradient(160deg,#3B7BE5,#1D4FB3);font-size:20px}
+.so-txt{background:linear-gradient(160deg,#5F6B75,#353B41)}
+.share-opt:not([disabled]) .so-ic{animation:soPop .5s var(--spring) both}
+.share-opt:nth-child(2):not([disabled]) .so-ic{animation-delay:.06s}
+@keyframes soPop{from{transform:scale(.7) rotate(-6deg)}to{transform:none}}
+
 /* backdrop-filter ishlamaydigan eski brauzerlar uchun — to‘q fon */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .tabbar,.sheet{background:var(--sheet)}
@@ -637,7 +655,7 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.5.0';
+const APP_VER = '1.6.0';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -1596,7 +1614,7 @@ route('/sale/:id', function viewSale(id){
     </div>
     <div class="btn-row mt no-print">
       <button class="btn btn-primary" onclick="App.smsSale('${s.id}')" ${c && c.phone ? '' : 'disabled'}>${ic('sms')}SMS</button>
-      <button class="btn" onclick="App.shareSale('${s.id}')">${ic('share')}Ulashish</button>
+      <button class="btn" onclick="App.shareSaleMenu('${s.id}')">${ic('share')}PDF / Word</button>
       <button class="btn" onclick="print()">${ic('print')}Chop etish</button>
     </div>
     <div class="sec no-print"><h2>Foyda</h2><span class="small muted">faqat sizga ko‘rinadi</span></div>
@@ -2520,6 +2538,172 @@ App.shareSale = function(id){
   if (L && L.rem[s.id] > 0) t += `\nShu chekdan qarz: ${fm(L.rem[s.id])}`;
   if (L) t += `\nUmumiy qarz: ${fms(L.debt)}${RATE() > 0 ? ' (' + fsom(L.debt) + ')' : ''}`;
   shareText(`Chek №${s.no}`, plain(t));
+};
+/* ================= Chek: PDF va Word (.docx) fayl ================= */
+function receiptData(s){
+  const c = s.clientId ? C(s.clientId) : null, L = c ? clientLedger(c.id) : null;
+  const rem = L ? L.rem[s.id] : Math.max(0, s.total - s.paid), rate = s.rate || RATE();
+  const T = [];
+  if (s.discount){ T.push(['Jami', fms(s.gross)]); T.push(['Chegirma', fms(-s.discount)]); }
+  T.push(['To‘lanadi', fms(s.total), 'grand']);
+  if (rate > 0) T.push([`So‘mda (kurs ${group(String(rate), ' ')})`, fsom(s.total, rate)]);
+  T.push([`To‘landi (${METHODS[s.method] || 'Naqd'})`, fms(s.paid)]);
+  if (rem > 0) T.push(['Shu chekdan qarz', fms(rem), 'red']);
+  if (s.due && rem > 0) T.push(['To‘lov muddati', fd(s.due)]);
+  if (L){ T.push(['Mijozning umumiy qarzi', fms(L.debt), 'b']); if (RATE() > 0 && L.debt) T.push(['So‘mda (bugungi kurs)', fsom(L.debt)]); }
+  const P = x => plain(String(x == null ? '' : x)).trim();
+  return {
+    no: s.no, shop: P(DB.settings.shop || 'TUNIKA'), phone: P(fPhone(DB.settings.phone) || ''),
+    title: `Chek №${s.no}, ${fd(s.date)} ${ftime(s.ts)}`,
+    client: c ? P(`${c.name}${c.phone ? '  ' + fPhone(c.phone) : ''}`) : '',
+    items: s.items.map(it => ({name: P(it.name), desc: P(it.desc), calc: P(`${fq(it.qty)} ${us(it.unit)} × ${fu(it.price)}`), sum: P(fms(it.sum))})),
+    totals: T.map(([l, v, k]) => [P(l), P(v), k || '']), note: P(s.note || '')
+  };
+}
+/* Chekni rasmga chizish (har qanday harf: lotin, kirill — telefon shrifti bilan) */
+function receiptCanvas(d){
+  const W = 560, PAD = 34, SC = 2, F = '-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+  const cv = document.createElement('canvas'), x = cv.getContext('2d');
+  const wrap = (t, font, max) => { x.font = font; const out = []; let line = '';
+    for (const w of String(t).split(/\s+/)){ const tryL = line ? line + ' ' + w : w;
+      if (x.measureText(tryL).width > max && line){ out.push(line); line = w; } else line = tryL; }
+    if (line) out.push(line); return out; };
+  const draw = paint => {
+    let y = 0; const txt = (t, font, col, X, Y, al = 'left') => { if (!paint) return; x.font = font; x.fillStyle = col; x.textAlign = al; x.fillText(t, X, Y); };
+    const dash = () => { if (paint){ x.strokeStyle = '#C9D0D6'; x.setLineDash([5, 5]); x.lineWidth = 1; x.beginPath(); x.moveTo(PAD, y); x.lineTo(W - PAD, y); x.stroke(); x.setLineDash([]); } };
+    if (paint){ x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height / SC); x.fillStyle = '#F2C200'; x.fillRect(0, 0, W, 10); }
+    y = 58; for (const l of wrap(d.shop, `800 28px ${F}`, W - PAD * 2)){ txt(l, `800 28px ${F}`, '#23292E', W / 2, y, 'center'); y += 34; }
+    if (d.phone){ txt(d.phone, `15px ${F}`, '#6B7680', W / 2, y, 'center'); y += 22; }
+    txt(d.title, `15px ${F}`, '#6B7680', W / 2, y, 'center'); y += 30;
+    if (d.client){ for (const l of wrap('Mijoz: ' + d.client, `600 16px ${F}`, W - PAD * 2)){ txt(l, `600 16px ${F}`, '#23292E', PAD, y); y += 22; } y += 4; }
+    d.items.forEach((it, i) => {
+      y += 4; dash(); y += 26;
+      for (const l of wrap(`${i + 1}. ${it.name}`, `700 17px ${F}`, W - PAD * 2)){ txt(l, `700 17px ${F}`, '#23292E', PAD, y); y += 23; }
+      if (it.desc) for (const l of wrap(it.desc, `14px ${F}`, W - PAD * 2)){ txt(l, `14px ${F}`, '#6B7680', PAD, y); y += 20; }
+      txt(it.calc, `15px ${F}`, '#4A545C', PAD, y); txt(it.sum, `700 16px ${F}`, '#23292E', W - PAD, y, 'right'); y += 10;
+    });
+    y += 8; dash(); y += 30;
+    for (const [l, v, k] of d.totals){
+      const big = k === 'grand', fl = big ? `800 20px ${F}` : `${k ? 700 : 400} 15px ${F}`, col = k === 'red' ? '#B3261E' : '#23292E';
+      if (big){ if (paint){ x.fillStyle = '#FFF6CC'; x.fillRect(PAD - 10, y - 26, W - PAD * 2 + 20, 38); } }
+      txt(l, fl, big ? '#23292E' : '#4A545C', PAD, y); txt(v, big ? `800 20px ${F}` : `700 15px ${F}`, col, W - PAD, y, 'right'); y += big ? 36 : 26;
+    }
+    if (d.note){ y += 6; for (const l of wrap('Izoh: ' + d.note, `italic 14px ${F}`, W - PAD * 2)){ txt(l, `italic 14px ${F}`, '#6B7680', PAD, y); y += 20; } }
+    y += 18; txt('Xaridingiz uchun rahmat!', `600 14px ${F}`, '#6B7680', W / 2, y, 'center');
+    return y + 30;
+  };
+  cv.width = W * SC; cv.height = 10;
+  x.scale(SC, SC); const H = Math.ceil(draw(false));
+  cv.width = W * SC; cv.height = H * SC; x.scale(SC, SC); draw(true);
+  return cv;
+}
+const enc = s => new TextEncoder().encode(s);
+function concatBytes(parts){ const n = parts.reduce((a, p) => a + p.length, 0), out = new Uint8Array(n); let o = 0; for (const p of parts){ out.set(p, o); o += p.length; } return out; }
+/* Bitta sahifali PDF: chek rasmi (JPEG) bilan */
+async function receiptPdf(d){
+  const cv = receiptCanvas(d);
+  const jpg = new Uint8Array(await (await new Promise(r => cv.toBlob(r, 'image/jpeg', .92))).arrayBuffer());
+  const pw = 420, ph = Math.round(pw * cv.height / cv.width);
+  const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
+    null,
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`
+  ];
+  const parts = [enc('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n')], offs = []; let pos = parts[0].length;
+  objs.forEach((o, i) => {
+    offs.push(pos);
+    const p = i === 3
+      ? concatBytes([enc(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`), jpg, enc('\nendstream\nendobj\n')])
+      : enc(`${i + 1} 0 obj\n${o}\nendobj\n`);
+    parts.push(p); pos += p.length;
+  });
+  let xref = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const o of offs) xref += String(o).padStart(10, '0') + ' 00000 n \n';
+  parts.push(enc(`${xref}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${pos}\n%%EOF`));
+  return new Blob([concatBytes(parts)], {type: 'application/pdf'});
+}
+/* Oddiy ZIP (siqishsiz) — .docx uchun */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = ~0; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+function zipStore(files){
+  const loc = [], cen = []; let off = 0;
+  const dt = new Date(), dosT = (dt.getHours() << 11) | (dt.getMinutes() << 5) | (dt.getSeconds() >> 1), dosD = ((dt.getFullYear() - 1980) << 9) | ((dt.getMonth() + 1) << 5) | dt.getDate();
+  for (const [name, data] of files){
+    const nm = enc(name), d = typeof data === 'string' ? enc(data) : data, crc = crc32(d);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,dosT,2],[12,dosD,2],[14,crc,4],[18,d.length,4],[22,d.length,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,s]) => s === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,dosT,2],[14,dosD,2],[16,crc,4],[20,d.length,4],[24,d.length,4],[28,nm.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]].forEach(([o,v,s]) => s === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    loc.push(new Uint8Array(h.buffer), nm, d); cen.push(new Uint8Array(c.buffer), nm);
+    off += 30 + nm.length + d.length;
+  }
+  const cd = concatBytes(cen), e = new DataView(new ArrayBuffer(22));
+  [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,files.length,2],[10,files.length,2],[12,cd.length,4],[16,off,4],[20,0,2]].forEach(([o,v,s]) => s === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return concatBytes([...loc, cd, new Uint8Array(e.buffer)]);
+}
+function receiptDocx(d){
+  const X = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const run = (t, o = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:sz w:val="${o.sz || 22}"/></w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
+  const par = (inner, o = {}) => `<w:p><w:pPr><w:spacing w:before="${o.before || 0}" w:after="${o.after == null ? 60 : o.after}"/>${o.al ? `<w:jc w:val="${o.al}"/>` : ''}${o.shd ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.shd}"/>` : ''}</w:pPr>${inner}</w:p>`;
+  const B = 'w:val="single" w:sz="4" w:space="0" w:color="C9D0D6"';
+  const cell = (inner, w, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.shd ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.shd}"/>` : ''}</w:tcPr>${inner}</w:tc>`;
+  const tbl = (rows, grid, borders) => `<w:tbl><w:tblPr><w:tblW w:w="${grid.reduce((a, b) => a + b, 0)}" w:type="dxa"/>${borders ? `<w:tblBorders><w:top ${B}/><w:bottom ${B}/><w:insideH ${B}/></w:tblBorders>` : ''}<w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid.map(g => `<w:gridCol w:w="${g}"/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`;
+  const G = [500, 4100, 2600, 1800];
+  const head = `<w:tr>${['№', 'Mahsulot', 'Miqdor × narx', 'Summa'].map((h, i) => cell(par(run(h, {b: 1, sz: 20}), {after: 0, al: i === 3 ? 'right' : null}), G[i], {shd: 'F2C200'})).join('')}</w:tr>`;
+  const rows = d.items.map((it, i) => `<w:tr>${cell(par(run(String(i + 1), {sz: 20}), {after: 0}), G[0])}${cell(par(run(it.name, {b: 1, sz: 20}), {after: 0}) + (it.desc ? par(run(it.desc, {sz: 18, color: '6B7680'}), {after: 0}) : ''), G[1])}${cell(par(run(it.calc, {sz: 20}), {after: 0}), G[2])}${cell(par(run(it.sum, {b: 1, sz: 20}), {after: 0, al: 'right'}), G[3])}</w:tr>`);
+  const TG = [6000, 3000];
+  const trows = d.totals.map(([l, v, k]) => { const big = k === 'grand'; return `<w:tr>${cell(par(run(l, {b: big || k, sz: big ? 26 : 20}), {after: 0}), TG[0], {shd: big ? 'FFF6CC' : null})}${cell(par(run(v, {b: 1, sz: big ? 26 : 20, color: k === 'red' ? 'B3261E' : null}), {after: 0, al: 'right'}), TG[1], {shd: big ? 'FFF6CC' : null})}</w:tr>`; });
+  const body = par(run(d.shop, {b: 1, sz: 36}), {al: 'center', after: 40})
+    + (d.phone ? par(run(d.phone, {sz: 20, color: '6B7680'}), {al: 'center', after: 20}) : '')
+    + par(run(d.title, {sz: 20, color: '6B7680'}), {al: 'center', after: 200})
+    + (d.client ? par(run('Mijoz: ', {sz: 22}) + run(d.client, {b: 1, sz: 22}), {after: 160}) : '')
+    + tbl([head, ...rows], G, true) + par('', {after: 120}) + tbl(trows, TG, false)
+    + (d.note ? par(run('Izoh: ' + d.note, {i: 1, sz: 20, color: '6B7680'}), {before: 160}) : '')
+    + par(run('Xaridingiz uchun rahmat!', {sz: 20, color: '6B7680'}), {al: 'center', before: 300});
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1100" w:bottom="1000" w:left="1100" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const bytes = zipStore([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ['word/document.xml', doc]
+  ]);
+  return new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+/* Faylni Telegram va boshqa ilovalarga ulashish; bo‘lmasa yuklab olish */
+async function shareFile(file, title){
+  try {
+    if (navigator.canShare && navigator.canShare({files: [file]})){ await navigator.share({files: [file], title}); return true; }
+  } catch(e){ if (e && e.name === 'AbortError') return false; }
+  const url = URL.createObjectURL(file), a = document.createElement('a');
+  a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('Fayl yuklab olindi. Telegramda 📎 orqali yuboring');
+  return true;
+}
+App.shareSaleMenu = function(id){
+  const s = DB.sales.find(x => x.id === id); if (!s) return;
+  const d = receiptData(s), files = {};
+  const sh = sheet(`Chek №${s.no}ni yuborish`, `<p class="small muted" style="margin-top:0">Fayl tayyorlanadi. Ochilgan oynada <b>Telegram</b>ni tanlang.</p>
+    <div class="share-grid">
+      <button class="share-opt" data-k="pdf" disabled><span class="so-ic so-pdf">PDF</span><b>PDF fayl</b><small>Hamma telefonda ochiladi</small></button>
+      <button class="share-opt" data-k="docx" disabled><span class="so-ic so-doc">W</span><b>Word fayl</b><small>.docx, tahrirlasa bo‘ladi</small></button>
+      <button class="share-opt" data-k="txt"><span class="so-ic so-txt">Aa</span><b>Matn</b><small>Xabar sifatida</small></button>
+    </div>`);
+  const name = `Chek-${s.no}-${s.date}`;
+  (async () => {
+    try {
+      files.pdf = new File([await receiptPdf(d)], name + '.pdf', {type: 'application/pdf'});
+      files.docx = new File([receiptDocx(d)], name + '.docx', {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+      $$('.share-opt[disabled]', sh.el).forEach(b => b.disabled = false);
+    } catch(e){ console.error(e); toast('Fayl tayyorlashda xato', true); }
+  })();
+  sh.el.addEventListener('click', async e => {
+    const b = e.target.closest('.share-opt'); if (!b || b.disabled) return;
+    if (b.dataset.k === 'txt'){ sh.close(); return App.shareSale(id); }
+    if (await shareFile(files[b.dataset.k], `Chek №${s.no}`)) sh.close();
+  });
 };
 App.shareClientAkt = function(cid){
   const c = C(cid); const L = clientLedger(cid); const e = clientEntries(L);

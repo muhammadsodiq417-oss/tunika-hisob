@@ -166,7 +166,7 @@ route('/sale/:id', function viewSale(id){
     </div>
     <div class="btn-row mt no-print">
       <button class="btn btn-primary" onclick="App.smsSale('${s.id}')" ${c && c.phone ? '' : 'disabled'}>${ic('sms')}SMS</button>
-      <button class="btn" onclick="App.shareSale('${s.id}')">${ic('share')}Ulashish</button>
+      <button class="btn" onclick="App.shareSaleMenu('${s.id}')">${ic('share')}PDF / Word</button>
       <button class="btn" onclick="print()">${ic('print')}Chop etish</button>
     </div>
     <div class="sec no-print"><h2>Foyda</h2><span class="small muted">faqat sizga ko‘rinadi</span></div>

@@ -569,6 +569,24 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-1;pointer-events:n
 .mt-truck .ld3{transform:scaleY(min(1,max(0,var(--sp,0) * 3 - 2)))}
 .mini-top.show .mt-title{margin-bottom:10px}
 
+/* Chekni fayl qilib yuborish (v1.6) */
+.share-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
+.share-opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px 14px;border-radius:18px;
+  border:1px solid var(--line);background:var(--white);color:var(--ink);font:inherit;cursor:pointer;text-align:center;
+  transition:transform .35s var(--spring),box-shadow .25s ease,opacity .25s ease}
+.share-opt:active{transform:scale(.94)}
+.share-opt[disabled]{opacity:.45;cursor:progress}
+.share-opt b{font-size:14px}
+.share-opt small{font-size:11.5px;color:var(--ink-2);line-height:1.25}
+.so-ic{width:46px;height:54px;border-radius:8px 16px 8px 8px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;letter-spacing:.03em;
+  margin-bottom:4px;box-shadow:0 8px 18px -10px rgba(0,0,0,.45)}
+.so-pdf{background:linear-gradient(160deg,#E5483B,#B3261E)}
+.so-doc{background:linear-gradient(160deg,#3B7BE5,#1D4FB3);font-size:20px}
+.so-txt{background:linear-gradient(160deg,#5F6B75,#353B41)}
+.share-opt:not([disabled]) .so-ic{animation:soPop .5s var(--spring) both}
+.share-opt:nth-child(2):not([disabled]) .so-ic{animation-delay:.06s}
+@keyframes soPop{from{transform:scale(.7) rotate(-6deg)}to{transform:none}}
+
 /* backdrop-filter ishlamaydigan eski brauzerlar uchun — to‘q fon */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .tabbar,.sheet{background:var(--sheet)}
