@@ -2,7 +2,7 @@
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.6.3';
+const APP_VER = '1.7.0';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 

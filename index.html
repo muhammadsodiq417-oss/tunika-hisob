@@ -662,7 +662,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.6.3';
+const APP_VER = '1.7.0';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -1748,6 +1748,7 @@ route('/suppliers', function viewSuppliers(){
     right:`<button class="icon-btn" onclick="App.supplierSheet()" aria-label="Zavod qo‘shish">${ic('plus')}</button>`,
     extra:`<div class="prof-debt"><div class="lbl">Zavodlarga qarzim</div><div class="big" style="color:#FFB3BC">${fm(pay)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(pay)}</div>` : ''}</div>`});
   const body = `<div class="btn-row"><a class="btn btn-primary" href="#/purchase">${ic('truck')}Zavoddan kirim</a><button class="btn" onclick="App.supPaySheet()">${ic('coin')}Zavodga to‘lash</button></div>
+    <a class="row panel mt" href="#/purchases" onclick="purFilter.s=''" style="text-decoration:none;color:inherit"><div class="avatar" style="color:var(--blue)">${ic('truck')}</div><div class="row-main"><div class="row-title">Olingan mahsulotlar tarixi</div><div class="row-sub">${DB.purchases.length} ta kirim, mahsulotlar bo‘yicha jami</div></div>${ic('chev')}</a>
     <div class="panel mt">${list.length ? list.map(s => { const d = debts[s.id] || 0; return `
       <a class="row" href="#/supplier/${s.id}"><div class="avatar" style="background:var(--graphite);color:#fff">${ic('factory')}</div>
         <div class="row-main"><div class="row-title">${esc(s.name)}</div><div class="row-sub">${esc(fPhone(s.phone) || s.note || '')}</div></div>
@@ -1782,6 +1783,7 @@ route('/supplier/:id', function viewSupplier(id){
       <div><div class="lbl">To‘landi</div><div class="val">${shortNum(L.paid)}</div></div>
       <div><div class="lbl">Kirimlar</div><div class="val">${L.purs.length}</div></div>
     </div>
+    ${L.purs.length ? `<div class="sec"><h2>Olingan mahsulotlar</h2><a href="#/purchases" onclick="purFilter.s='${id}';purFilter.p='all'">Tarix</a></div>` : ''}
     <div class="sec"><h2>Akt sverka</h2></div>
     <div class="panel">${e.length ? ledgerRows(e) : emptyBox('Harakat yo‘q', 'Zavoddan kirim yoki to‘lov kiritilganda ko‘rinadi.')}</div>
     ${L.pays.length ? `<div class="sec"><h2>To‘lovlar</h2></div><div class="panel">${L.pays.slice().reverse().map(p => `
@@ -1801,6 +1803,57 @@ route('/purchase-view/:id', function viewPurchase(id){
     ${p.note ? `<div class="note mt">${esc(p.note)}</div>` : ''}
     <button class="btn btn-danger btn-block mt" onclick="App.delPurchase('${p.id}')">${ic('trash')}Kirimni o‘chirish</button>
     <p class="small muted">O‘chirilsa, mahsulot ombordan ayiriladi va zavod qarzi kamayadi. O‘rtacha tannarx o‘zgarmaydi.</p>`;
+  return {top, body};
+}, 'sup');
+
+/* ---------- Zavoddan kirimlar tarixi ---------- */
+let purFilter = {p:'all', q:'', s:'', v:'list'};
+route('/purchases', function viewPurchases(){
+  const [a, b] = periodRange(purFilter.p);
+  const q = purFilter.q.trim().toLowerCase();
+  if (purFilter.s && !S(purFilter.s)) purFilter.s = '';
+  let list = DB.purchases.filter(p => p.date >= a && p.date <= b && (!purFilter.s || p.supplierId === purFilter.s));
+  if (q) list = list.filter(p => ((S(p.supplierId) || {}).name || '').toLowerCase().includes(q) || p.items.some(i => i.name.toLowerCase().includes(q)) || String(p.no) === q.replace('№', ''));
+  list.sort((x, y) => -byTime(x, y));
+  const tot = sum(list, p => p.total);
+  // mahsulotlar bo‘yicha jamlash
+  const agg = {};
+  for (const p of list) for (const it of p.items){
+    if (q && !it.name.toLowerCase().includes(q) && !((S(p.supplierId) || {}).name || '').toLowerCase().includes(q) && String(p.no) !== q.replace('№', '')) continue;
+    const k = (it.pid || it.name) + '|' + it.unit;
+    const g = agg[k] || (agg[k] = {pid:it.pid, name:it.name, unit:it.unit, qty:0, sum:0, n:0, last:''});
+    g.qty = rnd(g.qty + it.qty, 4); g.sum = rnd(g.sum + it.sum); g.n++; if (p.date > g.last) g.last = p.date;
+  }
+  const prods = Object.values(agg).sort((x, y) => y.sum - x.sum);
+  const sups = DB.suppliers.filter(s => DB.purchases.some(p => p.supplierId === s.id));
+  const sName = purFilter.s ? S(purFilter.s).name : '';
+  const top = topBar('Zavoddan olinganlar', {back:'#/suppliers', sub:`${sName ? esc(sName) + ': ' : ''}${list.length} ta kirim, ${fms(tot)}`});
+  const pill = (on, js, t) => `<button class="pill" aria-pressed="${on}" onclick="${js};render()">${t}</button>`;
+  const rows = purFilter.v === 'prod'
+    ? (prods.length ? prods.map(g => `<${g.pid && P(g.pid) ? `a href="#/product/${g.pid}"` : 'div'} class="row" style="text-decoration:none;color:inherit">
+        <div class="row-main"><div class="row-title">${esc(g.name)}</div>
+          <div class="row-sub">${g.n} marta, oxirgisi ${fd(g.last)}, o‘rtacha ${fu(g.qty ? g.sum / g.qty : 0)}/${us(g.unit)}</div></div>
+        <div class="row-end"><div class="row-amt">${fq(g.qty)} <span class="small muted">${us(g.unit)}</span></div><div class="row-amt-sub">${fm(g.sum)} $</div></div>
+      </${g.pid && P(g.pid) ? 'a' : 'div'}>`).join('') : emptyBox('Bu davrda kirim yo‘q', 'Boshqa davrni tanlang.'))
+    : (list.length ? list.map(p => { const s = S(p.supplierId) || {name:'—'}; return `
+      <a class="row" href="#/purchase-view/${p.id}" style="align-items:flex-start">
+        <div class="avatar num" style="font-size:13px;background:var(--graphite);color:#fff">№${p.no}</div>
+        <div class="row-main"><div class="row-title">${esc(s.name)}</div>
+          <div class="row-sub">${fd(p.date)}${p.ts ? ', ' + ftime(p.ts) : ''}</div>
+          ${p.items.map(it => `<div class="row-sub" style="white-space:normal">• ${esc(it.name)} — ${fq(it.qty)} ${us(it.unit)} × ${fu(it.cost)}</div>`).join('')}</div>
+        <div class="row-end"><div class="row-amt">${fm(p.total)}</div>
+          <div class="row-amt-sub">${p.paid >= p.total ? '<span class="c-profit">to‘langan</span>' : p.paid > 0 ? `to‘landi ${fm(p.paid)}` : '<span class="c-pay">nasiyaga</span>'}</div></div>
+      </a>`; }).join('') : emptyBox('Bu davrda kirim yo‘q', 'Boshqa davrni tanlang yoki zavoddan kirim kiriting.'));
+  const body = `<div class="pill-row">${pill(purFilter.v !== 'prod', "purFilter.v='list'", 'Kirimlar')}${pill(purFilter.v === 'prod', "purFilter.v='prod'", 'Mahsulotlar bo‘yicha')}</div>
+    <div class="pill-row">${PERIODS.map(([k, n]) => pill(purFilter.p === k, `purFilter.p='${k}'`, n)).join('')}</div>
+    ${sups.length > 1 ? `<div class="pill-row">${pill(!purFilter.s, "purFilter.s=''", 'Hamma zavodlar')}${sups.map(s => pill(purFilter.s === s.id, `purFilter.s='${s.id}'`, esc(s.name))).join('')}</div>` : ''}
+    <div class="search">${ic('search')}<input class="inp" placeholder="Mahsulot, zavod yoki № bo‘yicha" value="${esc(purFilter.q)}" oninput="purFilter.q=this.value;clearTimeout(window._uq);window._uq=setTimeout(searchRender,350)"></div>
+    <div class="panel stats">
+      <div><div class="lbl">Kirimlar</div><div class="val">${list.length}</div></div>
+      <div><div class="lbl">Jami summa</div><div class="val">${shortNum(tot)}</div></div>
+      <div><div class="lbl">Kirimda to‘langan</div><div class="val">${shortNum(sum(list, p => Math.min(p.paid || 0, p.total)))}</div></div>
+    </div>
+    <div class="panel mt">${rows}</div>`;
   return {top, body};
 }, 'sup');
 
@@ -1979,6 +2032,7 @@ route('/more', function viewMore(){
   const items = [
     ['#/sales','receipt','Sotuvlar tarixi','Barcha cheklar, qidiruv'],
     ['#/debts','wallet','Nasiyalar','Kim qancha qarz, SMS eslatma'],
+    ['#/purchases','truck','Zavoddan olinganlar','Kirimlar tarixi, mahsulotlar bo‘yicha'],
     ['#/products','box','Ombor','Mahsulotlar, qoldiq, narxlar'],
     ['#/reports','chart','Hisobot','Foyda, savdo, hajm'],
     ['#/expenses','cash','Xarajatlar','Transport, ijara va boshqalar'],
