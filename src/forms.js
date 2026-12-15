@@ -506,7 +506,7 @@ App.delPurchase = async function(id){
 
 /* ================= XARAJAT ================= */
 App.expenseSheet = function(){
-  const sh = sheet('Xarajat', `${curField('ea', 'Summa', 0, RATE() > 0 ? 'som' : 'usd')}
+  const sh = sheet('Xarajat', `${curField('ea', 'Summa', 0, 'usd')}
     <label class="field"><span>Turi</span><select class="inp" id="ec">${EXP_CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="ed" value="${today()}"></label>
       <label class="field"><span>Izoh</span><input class="inp" id="en" placeholder="ixtiyoriy"></label></div>
@@ -559,7 +559,7 @@ App.shareSale = function(id){
   let t = `${DB.settings.shop || 'TUNIKA'}${DB.settings.phone ? ' ' + fPhone(DB.settings.phone) : ''}\nChek №${s.no}, ${fd(s.date)} ${ftime(s.ts)}\n${c ? 'Mijoz: ' + c.name + '\n' : ''}\n`;
   s.items.forEach((it, i) => { t += `${i + 1}) ${it.name}\n   ${it.desc}\n   ${fq(it.qty)} ${us(it.unit)} × ${fu(it.price)} = ${fm(it.sum)}\n`; });
   if (s.discount) t += `\nJami: ${fm(s.gross)}\nChegirma: ${fm(s.discount)}`;
-  t += `\nTo‘lanadi: ${fms(s.total)}${(s.rate || RATE()) > 0 ? ' (' + fsom(s.total, s.rate || RATE()) + ')' : ''}\nTo‘landi: ${fm(s.paid)}`;
+  t += `\nTo‘lanadi: ${fms(s.total)}\nTo‘landi: ${fm(s.paid)}`;
   if (L && L.rem[s.id] > 0) t += `\nShu chekdan qarz: ${fm(L.rem[s.id])}`;
   if (L) t += `\nUmumiy qarz: ${fms(L.debt)}${RATE() > 0 ? ' (' + fsom(L.debt) + ')' : ''}`;
   shareText(`Chek №${s.no}`, plain(t));
@@ -571,7 +571,6 @@ function receiptData(s){
   const T = [];
   if (s.discount){ T.push(['Jami', fms(s.gross)]); T.push(['Chegirma', fms(-s.discount)]); }
   T.push(['To‘lanadi', fms(s.total), 'grand']);
-  if (rate > 0) T.push([`So‘mda (kurs ${group(String(rate), ' ')})`, fsom(s.total, rate)]);
   T.push([`To‘landi (${METHODS[s.method] || 'Naqd'})`, fms(s.paid)]);
   if (rem > 0) T.push(['Shu chekdan qarz', fms(rem), 'red']);
   if (s.due && rem > 0) T.push(['To‘lov muddati', fd(s.due)]);

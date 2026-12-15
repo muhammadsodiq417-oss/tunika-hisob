@@ -8,7 +8,8 @@ Tunika va profil savdosi uchun hisob-kitob ilovasi: mahsulot zavoddan olinadi, u
 - **Mijozlar bazasi va nasiya**: har bir mijozning qarzi, eski qarzi, akt sverka (qoldiq bilan), muddati o‘tgan nasiyalar.
 - **Zavoddan kirim va zavodga qarzlarim**: kirim, to‘lov, akt sverka. Tannarx o‘rtacha narx usulida hisoblanadi (sozlamalarda “oxirgi kirim narxi”ni tanlash ham mumkin).
 - **Foyda**: bugungi foyda, oylik yalpi va sof foyda (xarajatlar ayirilgan), mahsulot va mijozlar kesimida.
-- **Dollar kursi**: kursni o‘zingiz kiritasiz. Hamma summa dollarda va so‘mda ko‘rinadi; to‘lov va xarajatni so‘mda kiritsangiz, kurs bo‘yicha dollarga o‘tkaziladi. Har bir sotuv va to‘lov o‘sha kundagi kurs bilan saqlanadi.
+- **Faqat dollar**: hamma savdo, to‘lov va xarajat faqat AQSh dollarida (so‘m va kurs yo‘q).
+- **Dashboard**: qora bosh sahifa — jami savdo (hafta/oy/yil), tushum/foyda/xarajat ustunlari, 6 oylik savdo–chiqim grafigi, faollik vaqti xaritasi, oxirgi sotuvlar; animatsiyali.
 - **SMS**: chek, qarz eslatmasi va to‘lov haqidagi xabarlar telefoningizning SMS ilovasida tayyor matn bilan ochiladi va **sizning raqamingizdan** yuboriladi.
 - **Internetsiz ishlaydi**: ma’lumot telefonda saqlanadi, sayt telefonga ilova kabi o‘rnatiladi.
 - **Server (Firebase)**: login va parol bilan kirsangiz, hamma ma’lumot serverga ham yoziladi. Telefon yo‘qolsa, yangi telefonda o‘sha login bilan kirasiz va hammasi qaytadi.
@@ -32,6 +33,7 @@ Firebase’da **Authentication → Email/Password** yoqilgan bo‘lishi kerak. L
 ```
 cd tools && cp fonts-package.json ../fontpkg/package.json && (cd ../fontpkg && npm i)
 python3 tools/build.py tools/firebase-config.json   # dist/ ni yig‘adi
+powershell -ExecutionPolicy Bypass -File tools/build.ps1   # Python bo‘lmasa: to‘g‘ridan-to‘g‘ri ildizga yig‘adi
 python3 tools/test_app.py                      # hisob-kitob va sahifalar sinovi
 ```
 `dist/` ichidagi fayllar repo ildiziga ko‘chiriladi va GitHub Pages 1 daqiqada yangilanadi.

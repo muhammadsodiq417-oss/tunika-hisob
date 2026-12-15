@@ -129,7 +129,7 @@ function curField(id, label, usd, cur='usd', extra=''){
   const v = usd ? (cur === 'som' ? String(toSom(usd)) : String(rnd(usd)).replace('.', ',')) : '';
   return `<label class="field"><span>${label}</span><div class="inp-wrap cur-wrap">
       <input class="inp num" id="${id}" data-money data-cur="${cur}" inputmode="decimal" value="${esc(v)}" placeholder="0" ${extra}>
-      <button type="button" class="cur-t" data-for="${id}" aria-label="Valyutani almashtirish">${cur === 'som' ? 'so‘m' : '$'}</button></div>
+      <span class="cur-t" aria-hidden="true">$</span></div>
     <small class="cur-hint" data-hint="${id}"></small></label>`;
 }
 /** Maydon qiymatini $ ga o‘girib qaytaradi: {usd, fx} */
@@ -152,15 +152,9 @@ function curHint(root, id){
 }
 /** Valyuta tugmalari va izohlarni ulash; onChange — qiymat o‘zgarganda */
 function bindCur(root, onChange){
-  $$('.cur-t', root).forEach(b => {
-    const id = b.dataset.for, inp = $('#' + id, root);
-    b.onclick = () => {
-      if (!(RATE() > 0)) return toast('Avval dollar kursini kiriting (Sozlamalar yoki bosh sahifa)', true);
-      const {usd} = readCur(root, id);
-      inp.dataset.cur = inp.dataset.cur === 'som' ? 'usd' : 'som';
-      b.textContent = inp.dataset.cur === 'som' ? 'so‘m' : '$';
-      setCur(root, id, usd); if (onChange) onChange(id);
-    };
+  // (v1.8) faqat dollar: valyuta almashtirish tugmasi yo‘q
+  $$('input[data-cur]', root).forEach(inp => {
+    const id = inp.id;
     inp.addEventListener('input', () => { curHint(root, id); if (onChange) onChange(id); });
     curHint(root, id);
   });
@@ -222,6 +216,8 @@ function render(){
   } catch(e){ console.error(e); res = {top: topBar('Xato', {back:'#/'}), body: emptyBox('Sahifani ochishda xato', esc(e.message))}; }
   if (!res){ res = routes[0].fn(); tab = 'home'; }
   currentTab = tab;
+  document.body.classList.toggle('dash', !!res.dash);
+  { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = res.dash ? '#000000' : '#353B41'; }
   $('#top').innerHTML = res.top;
   $('#view').innerHTML = res.body;
   $$('.tabbar [data-tab]').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });

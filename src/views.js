@@ -32,58 +32,182 @@ function remMap(){
   return m;
 }
 
-/* ---------- Bosh sahifa ---------- */
+/* ---------- Bosh sahifa (v1.8: qora dashboard, binafsha + laym) ---------- */
+let homePeriod = 'month';
+let dashAnim = false;
+const HP = {week:['Hafta', 7], month:['Oy', 30], year:['Yil', 365]};
+const WD = ['Du','Se','Ch','Pa','Ju','Sh','Ya'];
+const MON3 = ['Yan','Fev','Mar','Apr','May','Iyn','Iyl','Avg','Sen','Okt','Noy','Dek'];
+function setHomePeriod(p){ if (p === homePeriod) return; homePeriod = p; dashAnim = true; render(); pageIn(); };
+/** Katta summa: butun qismi oq, tiyinlari xira */
+function moneyBig(v){
+  const s = fm(v), i = s.lastIndexOf(',');
+  return `<span class="mb-i">${s.slice(0, i)}</span><span class="mb-c">,${s.slice(i + 1)}</span><span class="mb-u">$</span>`;
+}
+function smoothPath(pts, lo = -1e9, hi = 1e9){
+  const cy = y => Math.max(lo, Math.min(hi, y));
+  if (pts.length < 2) return '';
+  const f = n => n.toFixed(1);
+  let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+  for (let i = 0; i < pts.length - 1; i++){
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    d += ` C${f(p1[0] + (p2[0] - p0[0]) / 6)},${f(cy(p1[1] + (p2[1] - p0[1]) / 6))} ${f(p2[0] - (p3[0] - p1[0]) / 6)},${f(cy(p2[1] - (p3[1] - p1[1]) / 6))} ${f(p2[0])},${f(p2[1])}`;
+  }
+  return d;
+}
+function ymOf(k){ const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return dstr(d).slice(0, 7); }
+
+/* Savdo / chiqim — so‘nggi 6 oy (silliq egri chiziq) */
+function dashAnalytics(){
+  const W = 320, H = 150, T = 18, B = 12;
+  const months = [5, 4, 3, 2, 1, 0].map(ymOf);
+  const inc = months.map(m => sum(DB.sales.filter(s => s.date.startsWith(m)), s => s.total));
+  const out = months.map(m => sum(DB.sales.filter(s => s.date.startsWith(m)), s => s.costTotal) + sum(DB.expenses.filter(e => e.date.startsWith(m)), e => e.amount));
+  const max = Math.max(1, ...inc, ...out) * 1.1;
+  const X = i => 12 + i * (W - 24) / 5, Y = v => T + (1 - v / max) * (H - T - B);
+  const pi = inc.map((v, i) => [X(i), Y(v)]), po = out.map((v, i) => [X(i), Y(v)]);
+  const li = smoothPath(pi, T, H - B), lo = smoothPath(po, T, H - B);
+  const k = inc.indexOf(Math.max(...inc)), kx = X(k);
+  const tipL = kx / W * 100;
+  return `<div class="d-card d-an">
+    <div class="d-ch"><span class="d-ci">${ic('chart')}</span><h3>Analitika</h3><a class="d-cb" href="#/reports" aria-label="Hisobot">${ic('menu')}</a></div>
+    <div class="d-leg"><span><i class="lg-in"></i>Savdo</span><span><i class="lg-out"></i>Chiqim</span></div>
+    <div class="d-plotw">
+      <svg class="d-plot" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="dgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C6F432" stop-opacity=".28"/><stop offset="1" stop-color="#C6F432" stop-opacity="0"/></linearGradient></defs>
+        <g class="d-draw">
+          <path d="${li} L${X(5)},${H} L${X(0)},${H} Z" fill="url(#dgA)"/>
+          <path d="${lo}" fill="none" stroke="#8E8E93" stroke-width="1.6" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>
+          <path d="${li}" fill="none" stroke="#C6F432" stroke-width="2.4" vector-effect="non-scaling-stroke"/>
+        </g>
+        <line class="d-vl" x1="${kx}" x2="${kx}" y1="${T - 8}" y2="${H}" stroke="#5A5A60" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <i class="d-dot dot-in" style="left:${tipL}%;top:${pi[k][1] / H * 100}%"></i>
+      <i class="d-dot dot-out" style="left:${tipL}%;top:${po[k][1] / H * 100}%"></i>
+      <div class="d-tips ${tipL > 60 ? 'l' : ''}" style="left:${tipL}%"><span><i class="lg-in"></i>${fm(inc[k])}</span><span><i class="lg-out"></i>${fm(out[k])}</span></div>
+    </div>
+    <div class="d-mon">${months.map(m => `<span>${MON3[Number(m.slice(5)) - 1]}</span>`).join('')}</div>
+  </div>`;
+}
+
+/* Faollik vaqti: hafta kuni × soat (so‘nggi 8 hafta sotuvlari) */
+function dashHeat(){
+  const HRS = ['8:00','10:00','12:00','14:00','16:00','18:00'];
+  const from = addDays(today(), -55);
+  const g = HRS.map(() => WD.map(() => 0));
+  for (const s of DB.sales){
+    if (s.date < from) continue;
+    const [y, m, d] = s.date.split('-').map(Number);
+    const wd = (new Date(y, m - 1, d).getDay() + 6) % 7;
+    const h = s.ts ? new Date(s.ts).getHours() : 12;
+    const r = Math.max(0, Math.min(5, Math.floor((h - 8) / 2)));
+    g[r][wd]++;
+  }
+  const max = Math.max(1, ...g.flat());
+  const lvl = n => n ? Math.min(4, 1 + Math.floor(n / max * 3.999)) : 0;
+  return `<div class="d-card d-heat">
+    <div class="d-ch"><span class="d-ci">${ic('layers')}</span><h3>Faollik vaqti</h3><a class="d-cb" href="#/sales" aria-label="Sotuvlar">${ic('chev')}</a></div>
+    <div class="hm">
+      <span></span>${WD.map(w => `<span class="hm-h">${w}</span>`).join('')}
+      ${g.map((row, r) => `<span class="hm-t">${HRS[r]}</span>${row.map((n, c) => `<i class="hm-c l${lvl(n)}" style="--d:${(r + c) * 28}ms" title="${WD[c]} ${HRS[r]}: ${n} ta sotuv"></i>`).join('')}`).join('')}
+    </div>
+    <div class="hm-leg">Kam <i class="hm-c l0"></i><i class="hm-c l1"></i><i class="hm-c l2"></i><i class="hm-c l3"></i><i class="hm-c l4"></i> Ko‘p</div>
+  </div>`;
+}
+
+/* Oxirgi sotuvlar — qatorlar va rangli teglar */
+function dashRecent(recent, rm){
+  return `<div class="d-card d-tx">
+    <div class="d-ch"><span class="d-ci">${ic('receipt')}</span><h3>Oxirgi sotuvlar</h3><a class="d-cb" href="#/sales" aria-label="Qidirish">${ic('search')}</a></div>
+    ${recent.length ? recent.map(s => {
+      const c = s.clientId ? C(s.clientId) : null, left = rm[s.id] || 0;
+      const p = s.items[0] ? P(s.items[0].pid) : null;
+      const tag = left > 0 ? ['Nasiya', 't-lime'] : [(p && p.cat) || 'Sotuv', 't-pur'];
+      return `<a class="d-tr" href="#/sale/${s.id}"><span class="d-tn">${esc(c ? c.name : 'Mijozsiz')}</span>
+        <span class="d-tag ${tag[1]}"><i></i>${esc(tag[0])}</span>
+        <span class="d-ta num">+${fm(s.total)}</span><span class="d-tm" aria-hidden="true">⋮</span></a>`;
+    }).join('') : `<p class="d-empty">Hali sotuv yo‘q. Birinchi sotuvni kiriting.</p>`}
+  </div>`;
+}
+
 route('/', function viewHome(){
   const t = today();
-  const R = report(t, t);
-  const M = report(t.slice(0, 8) + '01', t);
+  const [plbl, n] = HP[homePeriod];
+  const a = addDays(t, -(n - 1));
+  const R = report(a, t), PR = report(addDays(a, -n), addDays(a, -1));
+  const chg = PR.revenue > 0 ? rnd((R.revenue - PR.revenue) / PR.revenue * 100, 2) : null;
   const recv = totalRecv(), pay = totalPay();
   const od = overdueList().slice(0, 4);
   const low = lowStock().slice(0, 5);
-  const recent = DB.sales.slice().sort((a, b) => -byTime(a, b)).slice(0, 6);
+  const recent = DB.sales.slice().sort((x, y) => -byTime(x, y)).slice(0, 5);
   const rm = remMap();
   const isEmpty = !DB.products.length && !DB.sales.length;
   const needBackup = !Sync.signedIn() && DB.sales.length > 0 && Date.now() - (DB.settings.lastBackup || 0) > 7 * 864e5;
+  const anim = firstHome || dashAnim || currentTab !== 'home';
+  dashAnim = false;
 
-  const top = `<div class="top-row"><div class="brand"><span class="wordmark">TUNIKA</span><span class="shopname">${esc(DB.settings.shop || 'Hisob-kitob')}</span></div>
+  // kunlik (yil uchun oylik) foyda ustunchalari
+  const buckets = homePeriod === 'year'
+    ? [11,10,9,8,7,6,5,4,3,2,1,0].map(k => { const m = ymOf(k); return R.sales.filter(s => s.date.startsWith(m)); })
+    : Array.from({length: n}, (_, i) => { const d = addDays(a, i); return R.sales.filter(s => s.date === d); });
+  const prof = buckets.map(b => sum(b, s => s.profit));
+  const pmax = Math.max(1e-9, ...prof.map(Math.abs));
+  const avg = prof.length ? sum(prof, v => v) / prof.length : 0;
+  const expB = (homePeriod === 'year' ? [5,4,3,2,1,0].map(k => { const m = ymOf(k); return sum(DB.expenses.filter(e => e.date.startsWith(m)), e => e.amount); })
+    : Array.from({length: 7}, (_, i) => { const d0 = addDays(t, -(6 - i) * Math.max(1, Math.round(n / 7))); const d1 = addDays(d0, Math.max(1, Math.round(n / 7)) - 1);
+      return sum(DB.expenses.filter(e => e.date >= d0 && e.date <= d1), e => e.amount); }));
+  const emax = Math.max(1e-9, ...expB);
+  const recvPct = R.revenue > 0 ? Math.round(R.received / R.revenue * 100) : 0;
+  const shop = DB.settings.shop || 'Hisob-kitob';
+
+  const top = `<div class="top-row"><div class="brand"><span class="d-logo" aria-hidden="true"></span><span class="wordmark">TUNIKA</span></div>
       ${Sync.badge()}${DB.settings.pinHash ? `<button class="icon-btn" onclick="App.lock()" aria-label="Qulflash">${ic('lock')}</button>` : ''}
       <a class="icon-btn" href="#/settings" aria-label="Sozlamalar">${ic('gear')}</a></div>
-    <div class="hero">
-      <div class="hero-label">Bugungi foyda, ${fdLong(t)}</div>
-      <div class="hero-num ${R.profit < 0 ? 'c-loss' : ''}" id="heroNum" data-v="${R.profit}">${fm(R.profit)}<small>$</small></div>
-      ${RATE() > 0 ? `<div class="hero-som">≈ ${fsom(R.profit)}</div>` : ''}
-      <div class="hero-meta"><span>Savdo <b class="num">${fm(R.revenue)}</b></span><span><b>${R.count}</b> ta sotuv</span><span>Tushum <b class="num">${fm(R.received)}</b></span></div>
-      <button class="rate-chip ${RATE() > 0 ? '' : 'need'}" onclick="App.rateSheet()">${RATE() > 0 ? `Kurs: 1 $ = ${group(String(RATE()), '\u00A0')} so‘m` : 'Dollar kursini kiriting'}${ic('edit')}</button>
+    <div class="d-head">
+      <h1 class="d-hi">Xush kelibsiz, <span>${esc(shop)}</span></h1>
+      <div class="d-seg" role="group" aria-label="Davr">${Object.entries(HP).map(([k, v]) => `<button type="button" aria-pressed="${k === homePeriod}" onclick="setHomePeriod('${k}')">${v[0]}</button>`).join('')}</div>
+    </div>
+    <div class="d-rev">
+      <div class="d-rev-main">
+        <div class="d-lbl">Jami savdo</div>
+        <div class="d-big"><span id="dashNum" data-v="${R.revenue}" data-a="${anim ? 1 : 0}">${moneyBig(R.revenue)}</span>${chg != null ? `<em class="${chg < 0 ? 'neg' : ''}">${chg > 0 ? '+' : ''}${String(chg).replace('.', ',')}%</em>` : ''}</div>
+        <div class="d-avail">Foyda: <b>${fms(R.profit)}</b> · ${R.count} ta sotuv</div>
+        <div class="d-btns"><a class="d-pill" href="#/sale">Sotuv <span>↑</span></a><button class="d-pill" onclick="App.quickPay()">To‘lov <span>↓</span></button><button class="d-dots" onclick="App.expenseSheet()" aria-label="Xarajat qo‘shish">⋮</button></div>
+      </div>
+      <div class="d-brk">
+        <div class="d-col c1"><div class="d-cv">${fms(R.received)}</div><div class="d-cs"><b>${recvPct}%</b> Tushum</div><div class="d-solid"><i style="width:${Math.max(4, recvPct)}%"></i></div></div>
+        <div class="d-col c2"><div class="d-cv">${fms(R.profit)}</div><div class="d-cs"><b>${String(R.margin).replace('.', ',')}%</b> Foyda</div>
+          <div class="d-bars">${prof.map((v, i) => `<i class="${v < 0 ? 'neg' : ''}" style="height:${Math.max(6, Math.abs(v) / pmax * 100)}%;--i:${i}"></i>`).join('')}</div></div>
+        <div class="d-col c3"><div class="d-cv">${fms(R.expense)}</div><div class="d-cs">Xarajat</div>
+          <div class="d-bars dk">${expB.map((v, i) => `<i style="height:${Math.max(18, v / emax * 100)}%;--i:${i}"></i>`).join('')}</div></div>
+        <div class="d-avg" style="bottom:${12 + Math.min(1, Math.max(0, avg / pmax)) * 52}px"><span>O‘rtacha ${fm(avg)}</span></div>
+        <div class="d-dates"><span>${fdLong(a)}</span><span>${plbl}</span><span>${fdLong(t)}</span></div>
+      </div>
     </div>`;
 
   let body = '';
-  if (PREVIEW) body += `<div class="banner" style="background:var(--wine-soft);border-color:#E6C3C8">${ic('alert')}<div><b>Ko‘rib chiqish nusxasi</b>Bu yerda SMS, zaxira fayli va server ishlamaydi. Haqiqiy ish ilovaning o‘z manzilida bo‘ladi.</div></div>`;
-  if (DB.settings.demo) body += `<div class="banner" style="background:var(--blue-soft);border-color:#C3D3E8">${ic('alert')}<div><b>Bu namuna ma’lumot</b>Ko‘rib chiqing, keyin o‘chirib, o‘zingiznikini kiriting.</div><button class="btn btn-sm btn-primary" onclick="App.wipe()">O‘chirish</button></div>`;
+  if (PREVIEW) body += `<div class="banner">${ic('alert')}<div><b>Ko‘rib chiqish nusxasi</b>Bu yerda SMS, zaxira fayli va server ishlamaydi.</div></div>`;
+  if (DB.settings.demo) body += `<div class="banner">${ic('alert')}<div><b>Bu namuna ma’lumot</b>Ko‘rib chiqing, keyin o‘chirib, o‘zingiznikini kiriting.</div><button class="btn btn-sm btn-primary" onclick="App.wipe()">O‘chirish</button></div>`;
   if (needBackup) body += `<div class="banner">${ic('alert')}<div><b>Server ulanmagan</b>Ma’lumot faqat shu telefonda turibdi.</div><a class="btn btn-sm btn-dark" href="#/settings">Ulash</a></div>`;
-  if (isEmpty) body += `<div class="panel pad">
-      <h2 style="font-family:var(--f-num);font-size:26px;margin:0 0 6px">Boshlash</h2>
-      <p class="muted small" style="margin:0 0 12px">Uch qadamda tayyor bo‘lasiz:</p>
-      <ol style="margin:0 0 14px;padding-left:20px;line-height:1.9">
-        <li><a href="#/suppliers">Zavodni qo‘shing</a> — qarzlaringizni yuritish uchun</li>
-        <li><a href="#/products">Mahsulot qo‘shing</a> — narx, eni, pochkada necha metr</li>
+  if (isEmpty) body += `<div class="d-card">
+      <h3 style="margin:0 0 6px;font-size:20px">Boshlash</h3>
+      <ol style="margin:0 0 14px;padding-left:20px;line-height:1.9;color:#C7C7CC">
+        <li><a href="#/suppliers">Zavodni qo‘shing</a></li>
+        <li><a href="#/products">Mahsulot qo‘shing</a></li>
         <li><a href="#/sale">Birinchi sotuvni kiriting</a></li>
       </ol>
-      ${Sync.signedIn() ? '' : `<button class="btn btn-block" onclick="App.loadDemo()">Namuna ma’lumot bilan ko‘rib chiqish</button>`}</div>`;
+      ${Sync.signedIn() ? '' : `<button class="d-pill" onclick="App.loadDemo()">Namuna ma’lumot bilan ko‘rish</button>`}</div>`;
 
-  body += `<div class="panel split mt">
-      <a href="#/debts"><div class="lbl">Mijozlar qarzi</div><div class="big c-recv">${fm(recv)}</div><div class="cap">${RATE() > 0 ? '≈ ' + fsom(recv) : 'menga qaytadi'}</div></a>
-      <a href="#/suppliers"><div class="lbl">Zavodga qarzim</div><div class="big c-pay">${fm(pay)}</div><div class="cap">${RATE() > 0 ? '≈ ' + fsom(pay) : 'men to‘layman'}</div></a>
+  body += `<div class="d-grid">${dashAnalytics()}${dashHeat()}${dashRecent(recent, rm)}</div>
+    <div class="d-debt">
+      <a class="d-card" href="#/debts"><div class="d-lbl">Mijozlar qarzi</div><div class="d-dv lime">${fm(recv)}<small>$</small></div><div class="d-cap">menga qaytadi</div></a>
+      <a class="d-card" href="#/suppliers"><div class="d-lbl">Zavodga qarzim</div><div class="d-dv pur">${fm(pay)}<small>$</small></div><div class="d-cap">men to‘layman</div></a>
     </div>
-    <div class="panel stats mt">
-      <div><div class="lbl">Oy savdosi</div><div class="val">${shortNum(M.revenue)}</div></div>
-      <div><div class="lbl">Oy foydasi</div><div class="val ${profitCls(M.profit)}">${shortNum(M.profit)}</div></div>
-      <div><div class="lbl">Sof foyda</div><div class="val ${profitCls(M.net)}">${shortNum(M.net)}</div></div>
-    </div>
-    <div class="actions mt">
-      <a class="act" href="#/sale">${ic('receipt')}Sotuv</a>
-      <button class="act" onclick="App.quickPay()">${ic('coin')}To‘lov olish</button>
-      <a class="act" href="#/purchase">${ic('truck')}Zavoddan kirim</a>
-      <button class="act" onclick="App.expenseSheet()">${ic('cash')}Xarajat</button>
+    <div class="d-acts">
+      <a href="#/sale">${ic('receipt')}Sotuv</a>
+      <button onclick="App.quickPay()">${ic('coin')}To‘lov</button>
+      <a href="#/purchase">${ic('truck')}Kirim</a>
+      <button onclick="App.expenseSheet()">${ic('cash')}Xarajat</button>
     </div>`;
 
   if (od.length) body += `<div class="sec"><h2>Muddati o‘tgan</h2><a href="#/debts">Hammasi</a></div><div class="panel">${od.map(o => `
@@ -94,16 +218,13 @@ route('/', function viewHome(){
   if (low.length) body += `<div class="sec"><h2>Kam qolgan</h2><a href="#/products">Ombor</a></div><div class="panel">${low.map(p => `
       <a class="row" href="#/product/${p.id}">${ralChip(p.ral)}<div class="row-main"><div class="row-title">${esc(p.name)}</div><div class="row-sub stock-low">${esc(stockText(p))}</div></div><div class="row-end muted small">${p.minStock > 0 ? 'min ' + fq(p.minStock) : ''}</div></a>`).join('')}</div>`;
 
-  body += `<div class="sec"><h2>Oxirgi sotuvlar</h2><a href="#/sales">Tarix</a></div>`;
-  body += recent.length ? `<div class="panel">${recent.map(s => saleRow(s, rm[s.id])).join('')}</div>`
-    : `<div class="panel">${emptyBox('Hali sotuv yo‘q', 'Birinchi sotuvni pastdagi sariq tugma bilan kiriting.')}</div>`;
-
-  return {top, body, after(){
-    const el = $('#heroNum'); if (!el || !firstHome) return; firstHome = false;
+  return {top, body, dash: true, after(){
+    firstHome = false;
+    const el = $('#dashNum'); if (!el || el.dataset.a !== '1') return;
     const v = Number(el.dataset.v); if (!v || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t0 = performance.now(), dur = 700;
-    const step = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      el.firstChild.nodeValue = fm(v * e); if (k < 1) requestAnimationFrame(step); };
+    const t0 = performance.now(), dur = 1100;
+    const step = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4);
+      el.innerHTML = moneyBig(v * e); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }};
 }, 'home');
@@ -156,7 +277,6 @@ route('/sale/:id', function viewSale(id){
       <div class="totals" style="border-top:1px dashed var(--line);padding-top:8px">
         ${s.discount ? `<div class="t"><span>Jami</span><span>${fm(s.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-s.discount)}</span></div>` : ''}
         <div class="t grand"><span>To‘lanadi</span><span>${fms(s.total)}</span></div>
-        ${(s.rate || RATE()) > 0 ? `<div class="t"><span>So‘mda (kurs ${group(String(s.rate || RATE()), ' ')})</span><span style="font-weight:700">${fsom(s.total, s.rate || RATE())}</span></div>` : ''}
         <div class="t"><span>To‘landi (${METHODS[s.method] || 'Naqd'})</span><span>${fm(s.paid)}</span></div>
         ${rem > 0 ? `<div class="t"><span>Shu chekdan qarz</span><span class="c-recv" style="font-weight:700">${fm(rem)}</span></div>` : ''}
         ${s.due && rem > 0 ? `<div class="t"><span>To‘lov muddati</span><span>${fd(s.due)}</span></div>` : ''}

@@ -2,7 +2,7 @@
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.7.0';
+const APP_VER = '1.8.0';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -115,19 +115,20 @@ function fq(n, d=3){
 const us = u => (UNITS[u] || UNITS.dona).s;
 
 /* ---------- Dollar kursi (so‘m) ---------- */
-const RATE = () => Number(DB.settings.rate) || 0;
+// (v1.8) so‘m olib tashlandi: savdo faqat dollarda, kurs ishlatilmaydi
+const RATE = () => 0;
 /** $ -> so‘m (butun so‘mgacha) */
 const toSom = (usd, rate = RATE()) => rnd(usd * rate, 0);
 /** so‘m -> $ (sentgacha) */
 const toUsd = (som, rate = RATE()) => rate > 0 ? rnd(som / rate, 2) : 0;
 function fsom(usd, rate = RATE()){
-  if (!(rate > 0)) return '';
+  return '';
   const v = toSom(usd, rate);
   return (v < 0 ? '\u2212' : '') + group(String(Math.abs(v)), '\u00A0') + '\u00A0so‘m';
 }
 /** to‘lov valyutasi haqida yozuv: {cur:'som', som, rate} */
 function fxOf(fx){ return fx && fx.cur === 'som' && fx.rate > 0 ? {cur:'som', som: rnd(fx.som, 0), rate: fx.rate} : {}; }
-const fxNote = p => p && p.cur === 'som' ? `${group(String(p.som), '\u00A0')}\u00A0so‘m, kurs ${group(String(p.rate), '\u00A0')}` : '';
+const fxNote = p => '';
 
 function pad2(n){ return String(n).padStart(2, '0'); }
 function today(){ const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
