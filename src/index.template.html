@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Tunika Hisob</title>
 <meta name="description" content="Tunika va profil savdosi uchun hisob-kitob: mijozlar, nasiya, zavod qarzlari, foyda">
-<meta name="theme-color" content="#353B41">
+<meta name="theme-color" content="#F2F2F7">
+<meta name="color-scheme" content="light dark">
+<script>/* mavzu: sahifa chizilishidan oldin (oq/qora miltillamasin) */
+(function(){var r=document.documentElement,t='light';try{var p=localStorage.getItem('tunika-theme');t=p==='dark'||p==='light'?p:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}catch(e){}
+r.setAttribute('data-theme',t);if(navigator.standalone)r.className+=' ios-sa';
+var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='dark'?'#000000':'#F2F2F7';})();</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

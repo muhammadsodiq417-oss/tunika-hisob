@@ -11,6 +11,12 @@ route('/settings', function viewSettings(){
       <label class="field" style="margin:0"><span>Telefoningiz</span><input class="inp num" type="tel" inputmode="tel" value="${esc(fPhone(st.phone))}" placeholder="+998 90 123 45 67" onchange="DB.settings.phone=normPhone(this.value);commit('Saqlandi')"></label>
     </div>
 
+    <div class="sec"><h2>Ko‘rinish</h2></div>
+    <div class="panel pad">
+      <div class="theme-pick" role="group" aria-label="Mavzu">${[['auto','Avto','<i class="lt"></i><i class="dk"></i>'],['light','Oq','<i class="lt"></i>'],['dark','Qora','<i class="dk"></i>']].map(([k, l, pv]) => `<button type="button" aria-pressed="${Theme.pref() === k}" onclick="App.pickTheme(this, '${k}', event)"><span class="pv">${pv}</span>${l}</button>`).join('')}</div>
+      <p class="small muted" style="margin:10px 0 0">Avto — telefon yoki kompyuter sozlamasiga qarab o‘zi oq yoki qora bo‘ladi (masalan, kechqurun qora).</p>
+    </div>
+
     <div class="sec"><h2>Server</h2></div>
     <div class="panel pad" id="syncBox">${Sync.settingsHtml()}</div>
 
@@ -103,7 +109,7 @@ App.lock = function(){
   closeAllSheets();
   const el = document.createElement('div'); el.className = 'lock'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'PIN-kod');
   let code = '';
-  el.innerHTML = `<div class="wordmark">TUNIKA</div><div style="color:#B9C1C8">${esc(DB.settings.shop || 'PIN-kodni kiriting')}</div>
+  el.innerHTML = `<div class="wordmark">TUNIKA</div><div style="color:var(--ink-2)">${esc(DB.settings.shop || 'PIN-kodni kiriting')}</div>
     <div class="dots">${'<i></i>'.repeat(4)}</div><div class="err"></div>
     <div class="pad-k">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k => k === '' ? '<span></span>' : `<button data-k="${k}" aria-label="${k === '⌫' ? 'O‘chirish' : k}">${k}</button>`).join('')}</div>`;
   document.body.append(el);
@@ -219,4 +225,17 @@ App.loadDemo = async function(){
   if (!DB.settings.shop) DB.settings.shop = 'Tunika Profil';
   DB.settings.demo = true; DB.settings.demoV = 2;
   await commit('Namuna ma’lumot yuklandi'); go('#/');
+};
+
+/* ---------- Mavzu (v1.9) ---------- */
+App.pickTheme = function(b, k, e){
+  $$('button', b.parentNode).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  const r = b.getBoundingClientRect();
+  Theme.set(k, e && e.clientX ? e.clientX : r.left + r.width / 2, e && e.clientY ? e.clientY : r.top + r.height / 2);
+};
+App.toggleTheme = function(e){
+  const next = Theme.eff() === 'dark' ? 'light' : 'dark';
+  const b = e && e.currentTarget;
+  Theme.set(next, e && e.clientX, e && e.clientY);
+  if (b) b.innerHTML = ic(next === 'dark' ? 'sun' : 'moon');
 };

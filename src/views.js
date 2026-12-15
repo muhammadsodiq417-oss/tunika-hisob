@@ -74,13 +74,13 @@ function dashAnalytics(){
     <div class="d-leg"><span><i class="lg-in"></i>Savdo</span><span><i class="lg-out"></i>Chiqim</span></div>
     <div class="d-plotw">
       <svg class="d-plot" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="dgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C6F432" stop-opacity=".28"/><stop offset="1" stop-color="#C6F432" stop-opacity="0"/></linearGradient></defs>
+        <defs><linearGradient id="dgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="st-a" stop-opacity=".28"/><stop offset="1" class="st-a" stop-opacity="0"/></linearGradient></defs>
         <g class="d-draw">
           <path d="${li} L${X(5)},${H} L${X(0)},${H} Z" fill="url(#dgA)"/>
-          <path d="${lo}" fill="none" stroke="#8E8E93" stroke-width="1.6" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>
-          <path d="${li}" fill="none" stroke="#C6F432" stroke-width="2.4" vector-effect="non-scaling-stroke"/>
+          <path d="${lo}" fill="none" class="ln-out" stroke-width="1.6" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>
+          <path d="${li}" fill="none" class="ln-in" stroke-width="2.4" vector-effect="non-scaling-stroke"/>
         </g>
-        <line class="d-vl" x1="${kx}" x2="${kx}" y1="${T - 8}" y2="${H}" stroke="#5A5A60" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+        <line class="d-vl" x1="${kx}" x2="${kx}" y1="${T - 8}" y2="${H}" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
       </svg>
       <i class="d-dot dot-in" style="left:${tipL}%;top:${pi[k][1] / H * 100}%"></i>
       <i class="d-dot dot-out" style="left:${tipL}%;top:${po[k][1] / H * 100}%"></i>
@@ -162,6 +162,7 @@ route('/', function viewHome(){
 
   const top = `<div class="top-row"><div class="brand"><span class="d-logo" aria-hidden="true"></span><span class="wordmark">TUNIKA</span></div>
       ${Sync.badge()}${DB.settings.pinHash ? `<button class="icon-btn" onclick="App.lock()" aria-label="Qulflash">${ic('lock')}</button>` : ''}
+      <button class="icon-btn th-btn" onclick="App.toggleTheme(event)" aria-label="Oq/qora rejim">${ic(Theme.eff() === 'dark' ? 'sun' : 'moon')}</button>
       <a class="icon-btn" href="#/settings" aria-label="Sozlamalar">${ic('gear')}</a></div>
     <div class="d-head">
       <h1 class="d-hi">Xush kelibsiz, <span>${esc(shop)}</span></h1>
@@ -191,7 +192,7 @@ route('/', function viewHome(){
   if (needBackup) body += `<div class="banner">${ic('alert')}<div><b>Server ulanmagan</b>Ma’lumot faqat shu telefonda turibdi.</div><a class="btn btn-sm btn-dark" href="#/settings">Ulash</a></div>`;
   if (isEmpty) body += `<div class="d-card">
       <h3 style="margin:0 0 6px;font-size:20px">Boshlash</h3>
-      <ol style="margin:0 0 14px;padding-left:20px;line-height:1.9;color:#C7C7CC">
+      <ol style="margin:0 0 14px;padding-left:20px;line-height:1.9;color:var(--ink-2)">
         <li><a href="#/suppliers">Zavodni qo‘shing</a></li>
         <li><a href="#/products">Mahsulot qo‘shing</a></li>
         <li><a href="#/sale">Birinchi sotuvni kiriting</a></li>
@@ -353,7 +354,7 @@ route('/client/:id', function viewClient(id){
     <div class="prof mt-s"><div class="avatar">${esc(initials(c.name))}</div><div style="min-width:0"><h1 class="page-title" style="white-space:normal">${esc(c.name)}</h1>
       <div class="page-sub">${esc(fPhone(c.phone) || 'telefon yo‘q')}${c.address ? ', ' + esc(c.address) : ''}</div></div></div>
     <div class="prof-debt"><div class="lbl">${L.debt > 0 ? 'Qarzi' : L.debt < 0 ? 'Avans (oldindan to‘lagan)' : 'Qarzi yo‘q'}</div>
-      <div class="big" style="color:${L.debt > 0 ? 'var(--yellow)' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(Math.abs(L.debt))}, kurs ${group(String(RATE()), ' ')}</div>` : ''}</div>`;
+      <div class="big" style="color:${L.debt > 0 ? 'var(--lime-ink)' : 'var(--ink)'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:var(--ink-3)"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(Math.abs(L.debt))}, kurs ${group(String(RATE()), ' ')}</div>` : ''}</div>`;
   const body = `${late.length ? `<div class="warn">${ic('alert')} Muddati o‘tgan: ${late.map(s => `№${s.no} (${fd(s.due)})`).join(', ')}</div>` : ''}
     <div class="actions">
       <button class="act" onclick="App.paySheet('${id}')">${ic('coin')}To‘lov olish</button>
@@ -383,7 +384,7 @@ route('/debts', function viewDebts(){
   const od = new Map(overdueList().map(o => [o.c.id, o]));
   const recv = sum(list, c => debts[c.id]);
   const top = topBar('Nasiyalar', {back:'#/more', sub:`${list.length} ta qarzdor`,
-    extra:`<div class="prof-debt"><div class="lbl">Menga qaytishi kerak</div><div class="big" style="color:var(--yellow)">${fm(recv)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(recv)}</div>` : ''}</div>`});
+    extra:`<div class="prof-debt"><div class="lbl">Menga qaytishi kerak</div><div class="big" style="color:var(--lime-ink)">${fm(recv)}<small style="font-size:20px;color:var(--ink-3)"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(recv)}</div>` : ''}</div>`});
   const body = `<div class="panel">${list.length ? list.map(c => { const o = od.get(c.id); return `
     <div class="row"><a href="#/client/${c.id}" style="display:flex;gap:12px;align-items:center;flex:1;min-width:0;text-decoration:none;color:inherit">
       <div class="avatar">${esc(initials(c.name))}</div>
@@ -401,7 +402,7 @@ route('/suppliers', function viewSuppliers(){
   const list = DB.suppliers.slice().sort((a, b) => (debts[b.id] || 0) - (debts[a.id] || 0));
   const top = topBar('Zavodlar', {back:'', sub:'Zavoddan olingan mahsulot va qarzlarim',
     right:`<button class="icon-btn" onclick="App.supplierSheet()" aria-label="Zavod qo‘shish">${ic('plus')}</button>`,
-    extra:`<div class="prof-debt"><div class="lbl">Zavodlarga qarzim</div><div class="big" style="color:#FFB3BC">${fm(pay)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(pay)}</div>` : ''}</div>`});
+    extra:`<div class="prof-debt"><div class="lbl">Zavodlarga qarzim</div><div class="big" style="color:var(--red)">${fm(pay)}<small style="font-size:20px;color:var(--ink-3)"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(pay)}</div>` : ''}</div>`});
   const body = `<div class="btn-row"><a class="btn btn-primary" href="#/purchase">${ic('truck')}Zavoddan kirim</a><button class="btn" onclick="App.supPaySheet()">${ic('coin')}Zavodga to‘lash</button></div>
     <a class="row panel mt" href="#/purchases" onclick="purFilter.s=''" style="text-decoration:none;color:inherit"><div class="avatar" style="color:var(--blue)">${ic('truck')}</div><div class="row-main"><div class="row-title">Olingan mahsulotlar tarixi</div><div class="row-sub">${DB.purchases.length} ta kirim, mahsulotlar bo‘yicha jami</div></div>${ic('chev')}</a>
     <div class="panel mt">${list.length ? list.map(s => { const d = debts[s.id] || 0; return `
@@ -426,7 +427,7 @@ route('/supplier/:id', function viewSupplier(id){
     <div class="prof mt-s"><div class="avatar">${ic('factory')}</div><div style="min-width:0"><h1 class="page-title" style="white-space:normal">${esc(s.name)}</h1>
       <div class="page-sub">${esc(fPhone(s.phone) || 'telefon yo‘q')}</div></div></div>
     <div class="prof-debt"><div class="lbl">${L.debt >= 0 ? 'Mening qarzim' : 'Oldindan to‘laganim'}</div>
-      <div class="big" style="color:${L.debt > 0 ? '#FFB3BC' : '#fff'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(Math.abs(L.debt))}, kurs ${group(String(RATE()), ' ')}</div>` : ''}</div>`;
+      <div class="big" style="color:${L.debt > 0 ? 'var(--red)' : 'var(--ink)'}">${fm(Math.abs(L.debt))}<small style="font-size:20px;color:var(--ink-3)"> $</small></div>${RATE() > 0 ? `<div class="page-sub">≈ ${fsom(Math.abs(L.debt))}, kurs ${group(String(RATE()), ' ')}</div>` : ''}</div>`;
   const body = `<div class="actions">
       <a class="act" href="#/purchase/${id}">${ic('truck')}Kirim</a>
       <button class="act" onclick="App.supPaySheet('${id}')">${ic('coin')}To‘lash</button>
@@ -550,7 +551,7 @@ route('/product/:id', function viewProduct(id){
   const r = ralOf(p.ral);
   const top = topBar(p.name, {back:'#/products', sub:[p.cat, r ? `RAL ${r.c} ${r.n}` : '', p.thick ? p.thick + ' mm' : ''].filter(Boolean).join(', '),
     right:`<button class="icon-btn" onclick="App.productSheet('${id}')" aria-label="Tahrirlash">${ic('edit')}</button>`,
-    extra:`<div class="prof-debt"><div class="lbl">Qoldiq</div><div class="big" style="color:${p.stock <= 0 ? '#FFB3BC' : '#fff'}">${fq(p.stock)}<small style="font-size:20px;color:#C5CCD2"> ${us(p.unit)}</small></div>${p.packSize > 0 ? `<div class="page-sub">${esc(stockText(p))}</div>` : ''}</div>`});
+    extra:`<div class="prof-debt"><div class="lbl">Qoldiq</div><div class="big" style="color:${p.stock <= 0 ? 'var(--red)' : 'var(--ink)'}">${fq(p.stock)}<small style="font-size:20px;color:var(--ink-3)"> ${us(p.unit)}</small></div>${p.packSize > 0 ? `<div class="page-sub">${esc(stockText(p))}</div>` : ''}</div>`});
   const body = `<div class="panel kpi">
       <div><div class="lbl">Tannarx (1 ${us(p.unit)})</div><div class="val">${fu(p.cost)}</div></div>
       <div><div class="lbl">Sotuv narxi</div><div class="val">${fu(p.price)}</div>${RATE() > 0 ? `<div class="som">≈ ${fsom(p.price)}</div>` : ''}</div>
@@ -628,7 +629,7 @@ route('/reports', function viewReports(){
   const body = `<div class="pill-row">${[['today','Bugun'],['week','7 kun'],['month','Shu oy'],['pmonth','O‘tgan oy'],['year','Shu yil'],['all','Hammasi'],['custom','Sana tanlash']].map(([k, n]) => `<button class="pill" aria-pressed="${repFilter.p === k}" onclick="repFilter.p='${k}';render()">${n}</button>`).join('')}</div>
     ${repFilter.p === 'custom' ? `<div class="grid2"><label class="field"><span>Dan</span><input class="inp" type="date" value="${a}" onchange="repFilter.a=this.value;render()"></label><label class="field"><span>Gacha</span><input class="inp" type="date" value="${b}" onchange="repFilter.b=this.value;render()"></label></div>` : ''}
     <div class="panel kpi">
-      <div class="wide"><div class="lbl">Sof foyda (foyda − xarajat)</div><div class="val ${R.net < 0 ? 'c-loss' : ''}">${fm(R.net)}<small style="font-size:20px;color:#C5CCD2"> $</small></div>${RATE() > 0 ? `<div class="hero-som">≈ ${fsom(R.net)} (bugungi kurs)</div>` : ''}</div>
+      <div class="wide"><div class="lbl">Sof foyda (foyda − xarajat)</div><div class="val ${R.net < 0 ? 'c-loss' : ''}">${fm(R.net)}<small style="font-size:20px;color:var(--ink-3)"> $</small></div>${RATE() > 0 ? `<div class="hero-som">≈ ${fsom(R.net)} (bugungi kurs)</div>` : ''}</div>
       <div><div class="lbl">Savdo</div><div class="val">${shortNum(R.revenue)}</div></div>
       <div><div class="lbl">Tannarx</div><div class="val">${shortNum(R.cost)}</div></div>
       <div><div class="lbl">Yalpi foyda</div><div class="val ${profitCls(R.profit)}">${shortNum(R.profit)}</div></div>

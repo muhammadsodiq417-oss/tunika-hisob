@@ -85,7 +85,7 @@ App.lock = function(){
   if (el && !$('[data-forgot]', el)){
     const b = document.createElement('button');
     b.setAttribute('data-forgot', ''); b.textContent = 'PIN’ni unutdim';
-    b.style.cssText = 'margin-top:26px;background:none;border:0;color:#B9C1C8;font-size:15px;text-decoration:underline;padding:10px';
+    b.style.cssText = 'margin-top:26px;background:none;border:0;color:var(--ink-2);font-size:15px;text-decoration:underline;padding:10px';
     b.onclick = () => App.forgotPin();
     el.append(b);
   }

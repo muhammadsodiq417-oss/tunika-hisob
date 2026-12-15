@@ -1,6 +1,35 @@
 /* ==========================================================
    UI: qobiq, ikonlar, oynalar, router
    ========================================================== */
+/* ---------- Mavzu: avto / oq / qora (v1.9) ----------
+   Tanlov shu qurilmada saqlanadi (localStorage). "Avto" — telefon/kompyuter sozlamasiga qarab. */
+const THEME_KEY = 'tunika-theme';
+const Theme = {
+  mq: window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null,
+  pref(){ try { const p = localStorage.getItem(THEME_KEY); return p === 'light' || p === 'dark' ? p : 'auto'; } catch(e){ return 'auto'; } },
+  eff(p){ p = p || Theme.pref(); return p === 'auto' ? (Theme.mq && Theme.mq.matches ? 'dark' : 'light') : p; },
+  meta(t){ const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#000000' : '#F2F2F7'; },
+  apply(anim, x, y){
+    const t = Theme.eff(), r = document.documentElement;
+    if (r.dataset.theme === t){ Theme.meta(t); return; }
+    const go = () => { r.dataset.theme = t; Theme.meta(t); };
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!anim || calm || document.hidden) return go();
+    if (document.startViewTransition){
+      r.style.setProperty('--tx', (x != null ? x : innerWidth / 2) + 'px');
+      r.style.setProperty('--ty', (y != null ? y : 0) + 'px');
+      try { document.startViewTransition(go); return; } catch(e){}
+    }
+    r.classList.add('theme-fade'); go();
+    clearTimeout(Theme._t); Theme._t = setTimeout(() => r.classList.remove('theme-fade'), 500);
+  },
+  set(p, x, y){ try { localStorage.setItem(THEME_KEY, p); } catch(e){} Theme.apply(true, x, y); }
+};
+if (Theme.mq){
+  const onSys = () => { if (Theme.pref() === 'auto') Theme.apply(true); };
+  if (Theme.mq.addEventListener) Theme.mq.addEventListener('change', onSys); else if (Theme.mq.addListener) Theme.mq.addListener(onSys);
+}
+Theme.apply(false);
 const ICONS = {
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .6 3.2 2.4 3.6 5.2"/>',
@@ -12,6 +41,8 @@ const ICONS = {
   wallet:'<path d="M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7l12-4v4"/><circle cx="16.5" cy="14" r="1.2"/>',
   receipt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9v.01M18 15v.01"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   gear:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
   sms:'<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
@@ -217,7 +248,6 @@ function render(){
   if (!res){ res = routes[0].fn(); tab = 'home'; }
   currentTab = tab;
   document.body.classList.toggle('dash', !!res.dash);
-  { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = res.dash ? '#000000' : '#353B41'; }
   $('#top').innerHTML = res.top;
   $('#view').innerHTML = res.body;
   $$('.tabbar [data-tab]').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });

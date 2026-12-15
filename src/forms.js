@@ -52,7 +52,7 @@ route('/sale', function viewSaleNew(){
       <div class="avatar">${c ? esc(initials(c.name)) : ic('users')}</div>
       <div class="row-main"><div class="row-title">${c ? esc(c.name) : 'Mijoz tanlang'}</div>
         <div class="row-sub">${c ? (debt > 0 ? `Hozirgi qarzi: ${fm(debt)}` : debt < 0 ? `Avansi: ${fm(-debt)}` : esc(fPhone(c.phone) || 'qarzi yo‘q')) : 'Mijozsiz sotuv faqat to‘liq to‘lov bilan'}</div></div>${ic('chev')}</button></div>
-    <div class="sec"><h2>Mahsulotlar</h2><label class="small muted">Sana <input type="date" value="${SD.date}" onchange="SD.date=this.value||today();keepSD()" style="border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:#fff"></label></div>
+    <div class="sec"><h2>Mahsulotlar</h2><label class="small muted">Sana <input type="date" value="${SD.date}" onchange="SD.date=this.value||today();keepSD()" style="border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:var(--card);color:var(--ink)"></label></div>
     <div class="panel" id="lines">${linesHtml('sale')}</div>
     <div class="panel pad mt">
       <label class="field"><span>Chegirma</span><div class="inp-wrap"><input class="inp num" data-money inputmode="decimal" value="${esc(SD.discount)}" oninput="SD.discount=this.value;App.updSale()" placeholder="0"><span class="suf">$</span></div></label>
@@ -160,7 +160,7 @@ function purView(sid){
   const body = `<div class="panel"><button class="row" onclick="App.pickSupplier()">
       <div class="avatar" style="background:var(--graphite);color:#fff">${ic('factory')}</div>
       <div class="row-main"><div class="row-title">${s ? esc(s.name) : 'Zavodni tanlang'}</div><div class="row-sub">${s ? 'Hozirgi qarzim: ' + fm(supplierLedger(s.id).debt) : 'Qaysi zavoddan olindi?'}</div></div>${ic('chev')}</button></div>
-    <div class="sec"><h2>Olingan mahsulot</h2><label class="small muted">Sana <input type="date" value="${PD.date}" onchange="PD.date=this.value||today();keepPD()" style="border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:#fff"></label></div>
+    <div class="sec"><h2>Olingan mahsulot</h2><label class="small muted">Sana <input type="date" value="${PD.date}" onchange="PD.date=this.value||today();keepPD()" style="border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:var(--card);color:var(--ink)"></label></div>
     <div class="panel" id="lines">${linesHtml('pur')}</div>
     <div class="panel pad mt totals"><div class="t grand" style="margin:0;border:0;padding-top:0"><span>Jami</span><span id="ptot">${fms(total)}</span></div>${RATE() > 0 ? `<div class="t"><span>So‘mda</span><span>${fsom(total)}</span></div>` : ''}</div>
     <div class="sec"><h2>To‘lov</h2></div>

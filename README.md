@@ -9,7 +9,8 @@ Tunika va profil savdosi uchun hisob-kitob ilovasi: mahsulot zavoddan olinadi, u
 - **Zavoddan kirim va zavodga qarzlarim**: kirim, to‘lov, akt sverka. Tannarx o‘rtacha narx usulida hisoblanadi (sozlamalarda “oxirgi kirim narxi”ni tanlash ham mumkin).
 - **Foyda**: bugungi foyda, oylik yalpi va sof foyda (xarajatlar ayirilgan), mahsulot va mijozlar kesimida.
 - **Faqat dollar**: hamma savdo, to‘lov va xarajat faqat AQSh dollarida (so‘m va kurs yo‘q).
-- **Dashboard**: qora bosh sahifa — jami savdo (hafta/oy/yil), tushum/foyda/xarajat ustunlari, 6 oylik savdo–chiqim grafigi, faollik vaqti xaritasi, oxirgi sotuvlar; animatsiyali.
+- **Oq / qora / avto rejim**: Sozlamalar → Ko‘rinish (yoki bosh sahifadagi oy/quyosh tugmasi). Avto — telefon sozlamasiga qarab. Hamma oynalar bitta dizaynda (binafsha + laym).
+- **Dashboard**: bosh sahifa — jami savdo (hafta/oy/yil), tushum/foyda/xarajat ustunlari, 6 oylik savdo–chiqim grafigi, faollik vaqti xaritasi, oxirgi sotuvlar; animatsiyali.
 - **SMS**: chek, qarz eslatmasi va to‘lov haqidagi xabarlar telefoningizning SMS ilovasida tayyor matn bilan ochiladi va **sizning raqamingizdan** yuboriladi.
 - **Internetsiz ishlaydi**: ma’lumot telefonda saqlanadi, sayt telefonga ilova kabi o‘rnatiladi.
 - **Server (Firebase)**: login va parol bilan kirsangiz, hamma ma’lumot serverga ham yoziladi. Telefon yo‘qolsa, yangi telefonda o‘sha login bilan kirasiz va hammasi qaytadi.

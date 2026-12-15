@@ -227,7 +227,7 @@ const Sync = {
     if (!this.enabled() || !this.signedIn()) return '';
     const s = this.status();
     const col = {ok:'#7DDBA8', wait:'#F2B105', off:'#9AA4AD', err:'#FF9AA6'}[s.k] || '#9AA4AD';
-    return `<a class="icon-btn" id="syncBadge" href="#/settings" title="${esc(s.t)}" aria-label="Server: ${esc(s.t)}" style="position:relative">${ic('cloud')}<i style="position:absolute;right:9px;top:10px;width:9px;height:9px;border-radius:50%;background:${col};border:2px solid var(--graphite)"></i></a>`;
+    return `<a class="icon-btn" id="syncBadge" href="#/settings" title="${esc(s.t)}" aria-label="Server: ${esc(s.t)}" style="position:relative">${ic('cloud')}<i style="position:absolute;right:9px;top:10px;width:9px;height:9px;border-radius:50%;background:${col};border:2px solid var(--bg)"></i></a>`;
   },
   paint(){
     const b = $('#syncBadge'); if (b) b.outerHTML = this.badge();
