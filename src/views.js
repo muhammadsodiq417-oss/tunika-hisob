@@ -260,6 +260,23 @@ route('/sales', function viewSales(){
   return {top, body};
 }, 'more');
 
+/* ---------- To‘lov cheki (nasiyadan to‘lov) ---------- */
+route('/payment/:id', function viewPayment(id){
+  const p = DB.payments.find(x => x.id === id);
+  if (!p) return {top: topBar('Topilmadi', {back:'#/debts'}), body: emptyBox('To‘lov topilmadi', 'U o‘chirilgan bo‘lishi mumkin.')};
+  if (p.saleId){ setTimeout(() => go('#/sale/' + p.saleId)); return {top: topBar('To‘lov'), body: ''}; }
+  const c = C(p.clientId);
+  const top = topBar('To‘lov cheki', {back: c ? '#/client/' + c.id : '#/debts', sub: `${fd(p.date)}, ${ftime(p.ts)}`});
+  const body = `<div class="receipt rc" id="receipt">${receiptHtml(payReceiptData(p))}</div>
+    <div class="btn-row mt no-print">
+      <button class="btn btn-primary" onclick="App.smsPay('${p.id}')" ${c && c.phone ? '' : 'disabled'}>${ic('sms')}SMS</button>
+      <button class="btn" onclick="App.sharePayMenu('${p.id}')">${ic('share')}PDF / Word</button>
+      <button class="btn" onclick="print()">${ic('print')}Chop etish</button>
+    </div>
+    ${c ? `<a class="btn btn-block mt no-print" href="#/client/${c.id}">${ic('users')}Mijoz sahifasi</a>` : ''}`;
+  return {top, body};
+}, 'clients');
+
 /* ---------- Chek (sotuv ko‘rinishi) ---------- */
 route('/sale/:id', function viewSale(id){
   const s = DB.sales.find(x => x.id === id);
@@ -354,8 +371,8 @@ route('/client/:id', function viewClient(id){
     <div class="sec"><h2>Akt sverka</h2><button class="link" onclick="App.shareClientAkt('${id}')">Ulashish</button></div>
     <div class="panel">${e.length ? ledgerRows(e) : emptyBox('Harakat yo‘q', 'Sotuv yoki to‘lov kiritilganda shu yerda ko‘rinadi.')}</div>
     ${L.pays.length ? `<div class="sec"><h2>To‘lovlar</h2></div><div class="panel">${L.pays.slice().reverse().map(p => `
-      <div class="row"><div class="row-main"><div class="row-title num">${fms(p.amount)}</div><div class="row-sub">${[fd(p.date), METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).map(esc).join(', ')}</div></div>
-      ${p.saleId ? '' : `<button class="icon-btn" onclick="App.delPayment('${p.id}')" aria-label="To‘lovni o‘chirish">${ic('trash')}</button>`}</div>`).join('')}</div>` : ''}
+      <div class="row"><a class="row-main" href="${p.saleId ? '#/sale/' + p.saleId : '#/payment/' + p.id}" style="text-decoration:none;color:inherit"><div class="row-title num">${fms(p.amount)}</div><div class="row-sub">${[fd(p.date), METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).map(esc).join(', ')}</div></a>
+      ${p.saleId ? '' : `<a class="icon-btn" href="#/payment/${p.id}" aria-label="To‘lov cheki">${ic('receipt')}</a><button class="icon-btn" onclick="App.delPayment('${p.id}')" aria-label="To‘lovni o‘chirish">${ic('trash')}</button>`}</div>`).join('')}</div>` : ''}
     ${c.note ? `<div class="note mt">${esc(c.note)}</div>` : ''}
     ${!L.sales.length && !L.pays.length ? `<button class="btn btn-danger btn-block mt" onclick="App.delClient('${id}')">${ic('trash')}Mijozni o‘chirish</button>` : ''}`;
   return {top, body};

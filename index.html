@@ -1070,7 +1070,7 @@ html.ios-sa[data-theme="light"] .status-fill{background:#0B0B0F}
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.9.2';
+const APP_VER = '1.9.3';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -2163,6 +2163,23 @@ route('/sales', function viewSales(){
   return {top, body};
 }, 'more');
 
+/* ---------- To‘lov cheki (nasiyadan to‘lov) ---------- */
+route('/payment/:id', function viewPayment(id){
+  const p = DB.payments.find(x => x.id === id);
+  if (!p) return {top: topBar('Topilmadi', {back:'#/debts'}), body: emptyBox('To‘lov topilmadi', 'U o‘chirilgan bo‘lishi mumkin.')};
+  if (p.saleId){ setTimeout(() => go('#/sale/' + p.saleId)); return {top: topBar('To‘lov'), body: ''}; }
+  const c = C(p.clientId);
+  const top = topBar('To‘lov cheki', {back: c ? '#/client/' + c.id : '#/debts', sub: `${fd(p.date)}, ${ftime(p.ts)}`});
+  const body = `<div class="receipt rc" id="receipt">${receiptHtml(payReceiptData(p))}</div>
+    <div class="btn-row mt no-print">
+      <button class="btn btn-primary" onclick="App.smsPay('${p.id}')" ${c && c.phone ? '' : 'disabled'}>${ic('sms')}SMS</button>
+      <button class="btn" onclick="App.sharePayMenu('${p.id}')">${ic('share')}PDF / Word</button>
+      <button class="btn" onclick="print()">${ic('print')}Chop etish</button>
+    </div>
+    ${c ? `<a class="btn btn-block mt no-print" href="#/client/${c.id}">${ic('users')}Mijoz sahifasi</a>` : ''}`;
+  return {top, body};
+}, 'clients');
+
 /* ---------- Chek (sotuv ko‘rinishi) ---------- */
 route('/sale/:id', function viewSale(id){
   const s = DB.sales.find(x => x.id === id);
@@ -2257,8 +2274,8 @@ route('/client/:id', function viewClient(id){
     <div class="sec"><h2>Akt sverka</h2><button class="link" onclick="App.shareClientAkt('${id}')">Ulashish</button></div>
     <div class="panel">${e.length ? ledgerRows(e) : emptyBox('Harakat yo‘q', 'Sotuv yoki to‘lov kiritilganda shu yerda ko‘rinadi.')}</div>
     ${L.pays.length ? `<div class="sec"><h2>To‘lovlar</h2></div><div class="panel">${L.pays.slice().reverse().map(p => `
-      <div class="row"><div class="row-main"><div class="row-title num">${fms(p.amount)}</div><div class="row-sub">${[fd(p.date), METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).map(esc).join(', ')}</div></div>
-      ${p.saleId ? '' : `<button class="icon-btn" onclick="App.delPayment('${p.id}')" aria-label="To‘lovni o‘chirish">${ic('trash')}</button>`}</div>`).join('')}</div>` : ''}
+      <div class="row"><a class="row-main" href="${p.saleId ? '#/sale/' + p.saleId : '#/payment/' + p.id}" style="text-decoration:none;color:inherit"><div class="row-title num">${fms(p.amount)}</div><div class="row-sub">${[fd(p.date), METHODS[p.method] || '', fxNote(p), p.note].filter(Boolean).map(esc).join(', ')}</div></a>
+      ${p.saleId ? '' : `<a class="icon-btn" href="#/payment/${p.id}" aria-label="To‘lov cheki">${ic('receipt')}</a><button class="icon-btn" onclick="App.delPayment('${p.id}')" aria-label="To‘lovni o‘chirish">${ic('trash')}</button>`}</div>`).join('')}</div>` : ''}
     ${c.note ? `<div class="note mt">${esc(c.note)}</div>` : ''}
     ${!L.sales.length && !L.pays.length ? `<button class="btn btn-danger btn-block mt" onclick="App.delClient('${id}')">${ic('trash')}Mijozni o‘chirish</button>` : ''}`;
   return {top, body};
@@ -3053,8 +3070,9 @@ App.paySheet = function(cid){
     const {usd: a, fx} = readCur(sh.el, 'pa'); if (a <= 0) return toast('Summani kiriting', true);
     const p = addPayment(cid, a, segVal(sh.el, 'method'), val('#pd', sh.el) || today(), val('#pn', sh.el).trim(), fx);
     const wantSms = $('#psms', sh.el) && $('#psms', sh.el).checked;
-    sh.close(); await commit('To‘lov saqlandi'); render();
-    if (wantSms){ const d = clientLedger(cid).debt; smsPreview(c, smsText(DB.settings.sms.pay, {ism:c.name, ...smsFx('summa', p.amount), ...smsFx('jami_qarz', Math.max(0, d))})); }
+    sh.close(); await commit('To‘lov saqlandi');
+    go('#/payment/' + p.id);
+    if (wantSms) setTimeout(() => App.smsPay(p.id), 350);
   };
 };
 App.delPayment = async function(id){
@@ -3175,11 +3193,47 @@ function receiptData(s){
     note: P(s.note || '')
   };
 }
+/* Nasiyadan to‘lov cheki: o‘sha paytdagi qarz (oldin / keyin) */
+function payDebtAfter(p){
+  const L = clientLedger(p.clientId);
+  let after = L.opening || 0;
+  for (const s of L.sales) if (byTime(s, p) <= 0) after += s.total;
+  for (const x of L.pays) if (x.id === p.id || byTime(x, p) < 0) after -= x.amount;
+  return rnd(after);
+}
+function payReceiptData(p){
+  const c = C(p.clientId) || {name: '—'}, P = x => plain(String(x == null ? '' : x)).trim();
+  const after = payDebtAfter(p), before = rnd(after + p.amount);
+  const post = []; const fx = fxNote(p); if (fx) post.push(['Valyutada', fx]);
+  return {
+    no: '', label: 'To‘lov cheki', shop: P(DB.settings.shop || 'TUNIKA'), phone: P(fPhone(DB.settings.phone) || ''),
+    date: P(`${fd(p.date)} ${ftime(p.ts)}`), title: P(`To‘lov cheki, ${fd(p.date)} ${ftime(p.ts)}`),
+    client: {name: P(c.name), phone: P(c.phone ? fPhone(c.phone) : ''), ini: P(initials(c.name))},
+    items: [], pre: [['To‘lovdan oldin qarz', P(fms(Math.max(0, before)))]], grand: ['Qabul qilindi', P(fms(p.amount))],
+    chips: [{k: 'paid', l: 'To‘lov usuli', v: P(METHODS[p.method] || 'Naqd')},
+      after > 0 ? {k: 'debt', l: 'Qolgan qarz', v: P(fms(after))} : {k: 'paid', l: after < 0 ? 'Avans' : 'Qarz to‘liq yopildi', v: P(fms(Math.abs(after)))}],
+    post: post.map(([l, v]) => [P(l), P(v), 0]), note: P(p.note || ''), after
+  };
+}
+const receiptText = d => [d.shop + (d.phone ? ' ' + d.phone : ''), d.title, d.client ? 'Mijoz: ' + d.client.name : '', '',
+  ...d.items.map((it, i) => `${i + 1}) ${it.name}\n   ${it.desc ? it.desc + '\n   ' : ''}${it.calc} = ${it.sum}`),
+  ...d.pre.map(([l, v]) => `${l}: ${v}`), `${d.grand[0]}: ${d.grand[1]}`, ...d.chips.map(x => `${x.l}: ${x.v}`), ...d.post.map(([l, v]) => `${l}: ${v}`),
+  d.note ? 'Izoh: ' + d.note : '', '', 'Rahmat!'].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+App.smsPay = function(id){
+  const p = DB.payments.find(x => x.id === id), c = p && C(p.clientId);
+  if (!c || !c.phone) return toast('Mijozning telefoni yo‘q', true);
+  smsPreview(c, smsText(DB.settings.sms.pay, {ism: c.name, ...smsFx('summa', p.amount), ...smsFx('jami_qarz', Math.max(0, payDebtAfter(p)))}));
+};
+App.sharePayMenu = function(id){
+  const p = DB.payments.find(x => x.id === id); if (!p) return;
+  const d = payReceiptData(p);
+  shareReceiptMenu(d, `Tolov-cheki-${p.date}`, 'To‘lov chekini yuborish', () => shareText('To‘lov cheki', receiptText(d)));
+};
 /* Ekrandagi chek — ilova dizaynida (binafsha + laym) */
 function receiptHtml(d){
   const row = ([l, v, b]) => `<div class="rc-row${b ? ' b' : ''}"><span>${esc(l)}</span><b>${esc(v)}</b></div>`;
   return `<div class="rc-head"><div class="rc-shop">${esc(d.shop)}</div>${d.phone ? `<div class="rc-phone">${esc(d.phone)}</div>` : ''}
-      <div class="rc-meta"><span class="rc-pill">Chek №${d.no}</span><span class="rc-pill">${esc(d.date)}</span></div></div>
+      <div class="rc-meta"><span class="rc-pill">${esc(d.label || 'Chek №' + d.no)}</span><span class="rc-pill">${esc(d.date)}</span></div></div>
     ${d.client ? `<div class="rc-client"><div class="rc-av">${esc(d.client.ini)}</div><div class="rc-cl"><div class="rc-cl-l">Mijoz</div><div class="rc-cl-n">${esc(d.client.name)}</div>${d.client.phone ? `<div class="rc-cl-p">${esc(d.client.phone)}</div>` : ''}</div></div>` : ''}
     <div class="rc-items">${d.items.map(it => `<div class="rc-it"><div class="rc-it-m"><div class="rc-it-n">${esc(it.name)}</div>${it.desc ? `<div class="rc-it-d">${esc(it.desc)}</div>` : ''}<span class="rc-it-c">${esc(it.calc)}</span></div><div class="rc-it-s">${esc(it.sum)}</div></div>`).join('')}</div>
     ${d.pre.length ? `<div class="rc-rows">${d.pre.map(row).join('')}</div>` : ''}
@@ -3210,7 +3264,7 @@ function receiptCanvas(d){
     for (const l of wrap(d.shop, `700 26px ${F}`, W - PAD * 2)){ T(l, `700 26px ${F}`, RC.ink, W / 2, y + 26, 'center'); y += 32; }
     if (d.phone){ T(d.phone, `15px ${F}`, RC.ink2, W / 2, y + 16, 'center'); y += 22; }
     y += 10;
-    const pills = [`Chek №${d.no}`, d.date], pf = `500 13px ${F}`, pws = pills.map(p => tw(p, pf) + 24), gap = 8;
+    const pills = [d.label || `Chek №${d.no}`, d.date], pf = `500 13px ${F}`, pws = pills.map(p => tw(p, pf) + 24), gap = 8;
     let px = (W - pws.reduce((a, b) => a + b, 0) - gap) / 2;
     pills.forEach((p, i) => { R(px, y, pws[i], 28, 14, RC.card2); T(p, pf, RC.ink2, px + pws[i] / 2, y + 19, 'center'); px += pws[i] + gap; });
     y += 28 + 18;
@@ -3332,7 +3386,7 @@ function receiptDocx(d){
     + (d.phone ? par(run(d.phone, {sz: 20, color: '6C6C72'}), {al: 'center', after: 20}) : '')
     + par(run(d.title, {sz: 20, color: '6D32E8', b: 1}), {al: 'center', after: 200})
     + (d.client ? par(run('Mijoz: ', {sz: 22, color: '6C6C72'}) + run(d.client.name, {b: 1, sz: 22}) + (d.client.phone ? run('   ' + d.client.phone, {sz: 20, color: '6C6C72'}) : ''), {after: 160}) : '')
-    + tbl([head, ...rows], G, true) + par('', {after: 120}) + tbl(trows, TG, false)
+    + (d.items.length ? tbl([head, ...rows], G, true) + par('', {after: 120}) : '') + tbl(trows, TG, false)
     + (d.note ? par(run('Izoh: ' + d.note, {i: 1, sz: 20, color: '6C6C72'}), {before: 160}) : '')
     + par(run('Xaridingiz uchun rahmat!', {sz: 20, color: '8E8E93'}), {al: 'center', before: 300});
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1100" w:bottom="1000" w:left="1100" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
@@ -3356,14 +3410,16 @@ async function shareFile(file, title){
 }
 App.shareSaleMenu = function(id){
   const s = DB.sales.find(x => x.id === id); if (!s) return;
-  const d = receiptData(s), files = {};
-  const sh = sheet(`Chek №${s.no}ni yuborish`, `<p class="small muted" style="margin-top:0">Fayl tayyorlanadi. Ochilgan oynada <b>Telegram</b>ni tanlang.</p>
+  shareReceiptMenu(receiptData(s), `Chek-${s.no}-${s.date}`, `Chek №${s.no}ni yuborish`, () => App.shareSale(id));
+};
+function shareReceiptMenu(d, name, title, txt){
+  const files = {};
+  const sh = sheet(title, `<p class="small muted" style="margin-top:0">Fayl tayyorlanadi. Ochilgan oynada <b>Telegram</b>ni tanlang.</p>
     <div class="share-grid">
       <button class="share-opt" data-k="pdf" disabled><span class="so-ic so-pdf">PDF</span><b>PDF fayl</b><small>Hamma telefonda ochiladi</small></button>
       <button class="share-opt" data-k="docx" disabled><span class="so-ic so-doc">W</span><b>Word fayl</b><small>.docx, tahrirlasa bo‘ladi</small></button>
       <button class="share-opt" data-k="txt"><span class="so-ic so-txt">Aa</span><b>Matn</b><small>Xabar sifatida</small></button>
     </div>`);
-  const name = `Chek-${s.no}-${s.date}`;
   (async () => {
     try {
       files.pdf = new File([await receiptPdf(d)], name + '.pdf', {type: 'application/pdf'});
@@ -3373,10 +3429,10 @@ App.shareSaleMenu = function(id){
   })();
   sh.el.addEventListener('click', async e => {
     const b = e.target.closest('.share-opt'); if (!b || b.disabled) return;
-    if (b.dataset.k === 'txt'){ sh.close(); return App.shareSale(id); }
-    if (await shareFile(files[b.dataset.k], `Chek №${s.no}`)) sh.close();
+    if (b.dataset.k === 'txt'){ sh.close(); return txt(); }
+    if (await shareFile(files[b.dataset.k], d.label || `Chek №${d.no}`)) sh.close();
   });
-};
+}
 App.shareClientAkt = function(cid){
   const c = C(cid); const L = clientLedger(cid); const e = clientEntries(L);
   let bal = 0, t = `Akt sverka: ${c.name}\n${DB.settings.shop || 'TUNIKA'}, ${fd(today())}\n\n`;
