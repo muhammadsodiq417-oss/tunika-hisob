@@ -779,6 +779,42 @@ input[type=date]{color-scheme:inherit}
 .receipt .rh .wordmark{color:var(--ink)}
 .receipt .it{border-color:var(--line)}
 .receipt .it .f b{color:var(--ink)}
+/* chek v1.9.2: dashboard uslubida — binafsha jami, laym/qizil to‘lov kartochkalari */
+.receipt.rc{padding:22px 18px 18px;box-shadow:var(--shadow);overflow:hidden}
+.receipt.rc::before{top:0;height:6px}
+.rc-head{text-align:center;padding:6px 0 16px}
+.rc-shop{font-weight:700;font-size:24px;letter-spacing:-.01em;color:var(--ink);line-height:1.15}
+.rc-phone{font-size:13px;color:var(--ink-2);margin-top:3px}
+.rc-meta{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rc-pill{background:var(--card2);border-radius:99px;padding:4px 11px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.rc-client{display:flex;align-items:center;gap:12px;background:var(--card2);border-radius:var(--r-md);padding:10px 12px;margin-bottom:4px}
+.rc-av{width:40px;height:40px;flex:none;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+.rc-cl{min-width:0}
+.rc-cl-l{font-size:11px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}
+.rc-cl-n{font-weight:600;color:var(--ink)}
+.rc-cl-p{font-size:13px;color:var(--ink-2)}
+.rc-it{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.rc-it-m{min-width:0}
+.rc-it-n{font-weight:600;color:var(--ink)}
+.rc-it-d{font-size:13px;color:var(--ink-2);margin-top:2px}
+.rc-it-c{display:inline-block;margin-top:6px;font-size:12.5px;color:var(--ink-2);background:var(--card2);border-radius:99px;padding:3px 10px;font-variant-numeric:tabular-nums}
+.rc-it-s{font-weight:700;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rc-rows{padding:6px 0 2px}
+.rc-row{display:flex;justify-content:space-between;gap:12px;padding:5px 2px;font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.rc-row b{color:var(--ink);font-weight:600}
+.rc-row.b span{color:var(--ink);font-weight:600}.rc-row.b b{font-weight:700}
+.rc-grand{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 10px;padding:15px 16px;border-radius:18px;background:linear-gradient(120deg,var(--accent),var(--accent-2));color:#fff}
+.rc-grand span{font-size:14px;opacity:.85}
+.rc-grand b{font-size:24px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.rc-pay{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:6px}
+.rc-chip{border-radius:var(--r-md);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.rc-chip span{font-size:12px;font-weight:500}
+.rc-chip b{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.rc-chip.paid{background:var(--lime-soft);color:var(--lime-ink)}
+.rc-chip.debt{background:var(--red-soft);color:var(--red)}
+.rc-note{font-size:13px;color:var(--ink-2);font-style:italic;margin-top:8px}
+.rc-foot{text-align:center;font-size:13px;color:var(--ink-3);margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+@media print{.receipt.rc,.receipt.rc *,.receipt.rc::before{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
 /* --- pastdan chiquvchi oyna, toast --- */
 .sheet,body.dash .sheet{background:var(--card);background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--ink)}

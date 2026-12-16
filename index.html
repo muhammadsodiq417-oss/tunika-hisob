@@ -804,6 +804,42 @@ input[type=date]{color-scheme:inherit}
 .receipt .rh .wordmark{color:var(--ink)}
 .receipt .it{border-color:var(--line)}
 .receipt .it .f b{color:var(--ink)}
+/* chek v1.9.2: dashboard uslubida — binafsha jami, laym/qizil to‘lov kartochkalari */
+.receipt.rc{padding:22px 18px 18px;box-shadow:var(--shadow);overflow:hidden}
+.receipt.rc::before{top:0;height:6px}
+.rc-head{text-align:center;padding:6px 0 16px}
+.rc-shop{font-weight:700;font-size:24px;letter-spacing:-.01em;color:var(--ink);line-height:1.15}
+.rc-phone{font-size:13px;color:var(--ink-2);margin-top:3px}
+.rc-meta{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rc-pill{background:var(--card2);border-radius:99px;padding:4px 11px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.rc-client{display:flex;align-items:center;gap:12px;background:var(--card2);border-radius:var(--r-md);padding:10px 12px;margin-bottom:4px}
+.rc-av{width:40px;height:40px;flex:none;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+.rc-cl{min-width:0}
+.rc-cl-l{font-size:11px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}
+.rc-cl-n{font-weight:600;color:var(--ink)}
+.rc-cl-p{font-size:13px;color:var(--ink-2)}
+.rc-it{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.rc-it-m{min-width:0}
+.rc-it-n{font-weight:600;color:var(--ink)}
+.rc-it-d{font-size:13px;color:var(--ink-2);margin-top:2px}
+.rc-it-c{display:inline-block;margin-top:6px;font-size:12.5px;color:var(--ink-2);background:var(--card2);border-radius:99px;padding:3px 10px;font-variant-numeric:tabular-nums}
+.rc-it-s{font-weight:700;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rc-rows{padding:6px 0 2px}
+.rc-row{display:flex;justify-content:space-between;gap:12px;padding:5px 2px;font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.rc-row b{color:var(--ink);font-weight:600}
+.rc-row.b span{color:var(--ink);font-weight:600}.rc-row.b b{font-weight:700}
+.rc-grand{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 10px;padding:15px 16px;border-radius:18px;background:linear-gradient(120deg,var(--accent),var(--accent-2));color:#fff}
+.rc-grand span{font-size:14px;opacity:.85}
+.rc-grand b{font-size:24px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.rc-pay{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:6px}
+.rc-chip{border-radius:var(--r-md);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.rc-chip span{font-size:12px;font-weight:500}
+.rc-chip b{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.rc-chip.paid{background:var(--lime-soft);color:var(--lime-ink)}
+.rc-chip.debt{background:var(--red-soft);color:var(--red)}
+.rc-note{font-size:13px;color:var(--ink-2);font-style:italic;margin-top:8px}
+.rc-foot{text-align:center;font-size:13px;color:var(--ink-3);margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+@media print{.receipt.rc,.receipt.rc *,.receipt.rc::before{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
 /* --- pastdan chiquvchi oyna, toast --- */
 .sheet,body.dash .sheet{background:var(--card);background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--ink)}
@@ -1034,7 +1070,7 @@ html.ios-sa[data-theme="light"] .status-fill{background:#0B0B0F}
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.9.1';
+const APP_VER = '1.9.2';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -2135,23 +2171,7 @@ route('/sale/:id', function viewSale(id){
   const L = c ? clientLedger(c.id) : null;
   const rem = L ? L.rem[s.id] : Math.max(0, s.total - s.paid);
   const top = topBar(`Sotuv №${s.no}`, {back:'#/sales', sub:`${fd(s.date)}, ${ftime(s.ts)}`});
-  const body = `<div class="receipt" id="receipt">
-      <div class="rh"><div class="wordmark">${esc(DB.settings.shop || 'TUNIKA')}</div><div class="s">${esc(fPhone(DB.settings.phone))}</div>
-        <div class="s">Chek №${s.no}, ${fd(s.date)} ${ftime(s.ts)}</div></div>
-      ${c ? `<div class="small" style="margin-bottom:8px">Mijoz: <b>${esc(c.name)}</b> ${c.phone ? esc(fPhone(c.phone)) : ''}</div>` : ''}
-      ${s.items.map(it => `<div class="it"><div class="n">${esc(it.name)}</div>
-        <div class="f"><span>${esc(it.desc)}</span></div>
-        <div class="f"><span>${fq(it.qty)} ${us(it.unit)} × ${fu(it.price)}</span><b>${fm(it.sum)}</b></div></div>`).join('')}
-      <div class="totals" style="border-top:1px dashed var(--line);padding-top:8px">
-        ${s.discount ? `<div class="t"><span>Jami</span><span>${fm(s.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-s.discount)}</span></div>` : ''}
-        <div class="t grand"><span>To‘lanadi</span><span>${fms(s.total)}</span></div>
-        <div class="t"><span>${s.paid > 0 ? `To‘landi (${METHODS[s.method] || 'Naqd'})` : 'To‘landi'}</span><span>${fm(s.paid)}</span></div>
-        ${rem > 0 ? `<div class="t"><span>Shu chekdan qarz</span><span class="c-recv" style="font-weight:700">${fm(rem)}</span></div>` : ''}
-        ${s.due && rem > 0 ? `<div class="t"><span>To‘lov muddati</span><span>${fd(s.due)}</span></div>` : ''}
-        ${L ? `<div class="t"><span>Mijozning umumiy qarzi</span><span style="font-weight:700">${fms(L.debt)}</span></div>${RATE() > 0 && L.debt ? `<div class="t"><span>So‘mda (bugungi kurs)</span><span>${fsom(L.debt)}</span></div>` : ''}` : ''}
-      </div>
-      ${s.note ? `<div class="small muted mt-s">Izoh: ${esc(s.note)}</div>` : ''}
-    </div>
+  const body = `<div class="receipt rc" id="receipt">${receiptHtml(receiptData(s))}</div>
     <div class="btn-row mt no-print">
       <button class="btn btn-primary" onclick="App.smsSale('${s.id}')" ${c && c.phone ? '' : 'disabled'}>${ic('sms')}SMS</button>
       <button class="btn" onclick="App.shareSaleMenu('${s.id}')">${ic('share')}PDF / Word</button>
@@ -3025,7 +3045,7 @@ App.paySheet = function(cid){
     <div id="prest" class="small muted" style="margin-bottom:8px"></div>
     ${c.phone ? `<label class="switch"><span>Mijozga SMS yuborish</span><input type="checkbox" id="psms" checked></label>` : ''}
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>${ic('check')}To‘lovni saqlash</button></div>`, {focus:'#pa'});
-  bindInputs(sh.el);
+  bindInputs(sh.el); bindSeg(sh.el, 'method', () => {});
   const rest = () => { const a = readCur(sh.el, 'pa').usd, r = rnd(L.debt - a); $('#prest', sh.el).innerHTML = a > 0 ? `To‘lovdan keyin: ${r > 0 ? 'qarz <b>' + fms(r) + '</b>' : r < 0 ? 'avans <b>' + fms(-r) + '</b>' : '<b>qarz to‘liq yopiladi</b>'}` : ''; };
   bindCur(sh.el, rest); rest();
   $$('[data-q]', sh.el).forEach(b => b.onclick = () => { setCur(sh.el, 'pa', rnd(L.debt * Number(b.dataset.q))); rest(); });
@@ -3051,7 +3071,7 @@ App.supPaySheet = function(sid){
     <div class="grid2"><label class="field"><span>Sana</span><input class="inp" type="date" id="sd" value="${today()}"></label>
       <label class="field"><span>Izoh</span><input class="inp" id="sn" placeholder="ixtiyoriy"></label></div>
     <div class="foot"><button class="btn btn-primary btn-block" data-ok>${ic('check')}To‘lovni saqlash</button></div>`, {focus:'#sa'});
-  bindInputs(sh.el); bindCur(sh.el);
+  bindInputs(sh.el); bindCur(sh.el); bindSeg(sh.el, 'method', () => {});
   $('[data-ok]', sh.el).onclick = async () => {
     const {usd: a, fx} = readCur(sh.el, 'sa'); if (a <= 0) return toast('Summani kiriting', true);
     DB.supPayments.push({id: uid(), date: val('#sd', sh.el) || today(), ts: Date.now(), supplierId: sid, amount: a, method: segVal(sh.el, 'method'), note: val('#sn', sh.el).trim(), ...fxOf(fx)});
@@ -3136,54 +3156,106 @@ App.shareSale = function(id){
 /* ================= Chek: PDF va Word (.docx) fayl ================= */
 function receiptData(s){
   const c = s.clientId ? C(s.clientId) : null, L = c ? clientLedger(c.id) : null;
-  const rem = L ? L.rem[s.id] : Math.max(0, s.total - s.paid), rate = s.rate || RATE();
-  const T = [];
-  if (s.discount){ T.push(['Jami', fms(s.gross)]); T.push(['Chegirma', fms(-s.discount)]); }
-  T.push(['To‘lanadi', fms(s.total), 'grand']);
-  T.push([s.paid > 0 ? `To‘landi (${METHODS[s.method] || 'Naqd'})` : 'To‘landi', fms(s.paid)]);
-  if (rem > 0) T.push(['Shu chekdan qarz', fms(rem), 'red']);
-  if (s.due && rem > 0) T.push(['To‘lov muddati', fd(s.due)]);
-  if (L){ T.push(['Mijozning umumiy qarzi', fms(L.debt), 'b']); if (RATE() > 0 && L.debt) T.push(['So‘mda (bugungi kurs)', fsom(L.debt)]); }
+  const rem = L ? L.rem[s.id] : Math.max(0, s.total - s.paid);
   const P = x => plain(String(x == null ? '' : x)).trim();
+  const pre = s.discount ? [['Jami', fms(s.gross)], ['Chegirma', fms(-s.discount)]] : [];
+  const chips = [];
+  if (s.paid > 0) chips.push({k:'paid', l:`To‘landi · ${METHODS[s.method] || 'Naqd'}`, v:fms(s.paid)});
+  if (rem > 0) chips.push({k:'debt', l: s.due ? `Nasiya · ${fd(s.due)} gacha` : 'Nasiyaga qoldi', v:fms(rem)});
+  if (!chips.length) chips.push({k:'paid', l:'To‘landi', v:fms(s.paid)});
+  const post = [];
+  if (L){ post.push([L.debt < 0 ? 'Mijozning avansi' : 'Mijozning umumiy qarzi', fms(Math.abs(L.debt)), 1]); if (RATE() > 0 && L.debt) post.push(['So‘mda (bugungi kurs)', fsom(Math.abs(L.debt))]); }
   return {
     no: s.no, shop: P(DB.settings.shop || 'TUNIKA'), phone: P(fPhone(DB.settings.phone) || ''),
-    title: `Chek №${s.no}, ${fd(s.date)} ${ftime(s.ts)}`,
-    client: c ? P(`${c.name}${c.phone ? '  ' + fPhone(c.phone) : ''}`) : '',
+    date: P(`${fd(s.date)} ${ftime(s.ts)}`), title: P(`Chek №${s.no}, ${fd(s.date)} ${ftime(s.ts)}`),
+    client: c ? {name: P(c.name), phone: P(c.phone ? fPhone(c.phone) : ''), ini: P(initials(c.name))} : null,
     items: s.items.map(it => ({name: P(it.name), desc: P(it.desc), calc: P(`${fq(it.qty)} ${us(it.unit)} × ${fu(it.price)}`), sum: P(fms(it.sum))})),
-    totals: T.map(([l, v, k]) => [P(l), P(v), k || '']), note: P(s.note || '')
+    pre: pre.map(([l, v]) => [P(l), P(v)]), grand: ['To‘lanadi', P(fms(s.total))],
+    chips: chips.map(x => ({k: x.k, l: P(x.l), v: P(x.v)})), post: post.map(([l, v, b]) => [P(l), P(v), b || 0]),
+    note: P(s.note || '')
   };
 }
-/* Chekni rasmga chizish (har qanday harf: lotin, kirill — telefon shrifti bilan) */
+/* Ekrandagi chek — ilova dizaynida (binafsha + laym) */
+function receiptHtml(d){
+  const row = ([l, v, b]) => `<div class="rc-row${b ? ' b' : ''}"><span>${esc(l)}</span><b>${esc(v)}</b></div>`;
+  return `<div class="rc-head"><div class="rc-shop">${esc(d.shop)}</div>${d.phone ? `<div class="rc-phone">${esc(d.phone)}</div>` : ''}
+      <div class="rc-meta"><span class="rc-pill">Chek №${d.no}</span><span class="rc-pill">${esc(d.date)}</span></div></div>
+    ${d.client ? `<div class="rc-client"><div class="rc-av">${esc(d.client.ini)}</div><div class="rc-cl"><div class="rc-cl-l">Mijoz</div><div class="rc-cl-n">${esc(d.client.name)}</div>${d.client.phone ? `<div class="rc-cl-p">${esc(d.client.phone)}</div>` : ''}</div></div>` : ''}
+    <div class="rc-items">${d.items.map(it => `<div class="rc-it"><div class="rc-it-m"><div class="rc-it-n">${esc(it.name)}</div>${it.desc ? `<div class="rc-it-d">${esc(it.desc)}</div>` : ''}<span class="rc-it-c">${esc(it.calc)}</span></div><div class="rc-it-s">${esc(it.sum)}</div></div>`).join('')}</div>
+    ${d.pre.length ? `<div class="rc-rows">${d.pre.map(row).join('')}</div>` : ''}
+    <div class="rc-grand"><span>${esc(d.grand[0])}</span><b>${esc(d.grand[1])}</b></div>
+    <div class="rc-pay">${d.chips.map(x => `<div class="rc-chip ${x.k}"><span>${esc(x.l)}</span><b>${esc(x.v)}</b></div>`).join('')}</div>
+    ${d.post.length ? `<div class="rc-rows">${d.post.map(row).join('')}</div>` : ''}
+    ${d.note ? `<div class="rc-note">Izoh: ${esc(d.note)}</div>` : ''}
+    <div class="rc-foot">Xaridingiz uchun rahmat!</div>`;
+}
+/* Chek rasmi (PDF uchun) — ekrandagi chek bilan bir xil dizayn, oq fonda */
+const RC = {ink:'#0B0B0F', ink2:'#6C6C72', ink3:'#8E8E93', line:'#E3E3E8', card2:'#F2F2F7', acc:'#6D32E8', acc2:'#8B55FF', limeSoft:'#EFF9D2', limeInk:'#4C7A00', red:'#D6334B', redSoft:'#FCE6EA'};
 function receiptCanvas(d){
-  const W = 560, PAD = 34, SC = 2, F = '-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+  const W = 560, PAD = 30, SC = 2, F = '"Onest",-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
   const cv = document.createElement('canvas'), x = cv.getContext('2d');
   const wrap = (t, font, max) => { x.font = font; const out = []; let line = '';
     for (const w of String(t).split(/\s+/)){ const tryL = line ? line + ' ' + w : w;
       if (x.measureText(tryL).width > max && line){ out.push(line); line = w; } else line = tryL; }
     if (line) out.push(line); return out; };
+  const tw = (t, font) => { x.font = font; return x.measureText(t).width; };
   const draw = paint => {
-    let y = 0; const txt = (t, font, col, X, Y, al = 'left') => { if (!paint) return; x.font = font; x.fillStyle = col; x.textAlign = al; x.fillText(t, X, Y); };
-    const dash = () => { if (paint){ x.strokeStyle = '#C9D0D6'; x.setLineDash([5, 5]); x.lineWidth = 1; x.beginPath(); x.moveTo(PAD, y); x.lineTo(W - PAD, y); x.stroke(); x.setLineDash([]); } };
-    if (paint){ x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height / SC); x.fillStyle = '#F2C200'; x.fillRect(0, 0, W, 10); }
-    y = 58; for (const l of wrap(d.shop, `800 28px ${F}`, W - PAD * 2)){ txt(l, `800 28px ${F}`, '#23292E', W / 2, y, 'center'); y += 34; }
-    if (d.phone){ txt(d.phone, `15px ${F}`, '#6B7680', W / 2, y, 'center'); y += 22; }
-    txt(d.title, `15px ${F}`, '#6B7680', W / 2, y, 'center'); y += 30;
-    if (d.client){ for (const l of wrap('Mijoz: ' + d.client, `600 16px ${F}`, W - PAD * 2)){ txt(l, `600 16px ${F}`, '#23292E', PAD, y); y += 22; } y += 4; }
-    d.items.forEach((it, i) => {
-      y += 4; dash(); y += 26;
-      for (const l of wrap(`${i + 1}. ${it.name}`, `700 17px ${F}`, W - PAD * 2)){ txt(l, `700 17px ${F}`, '#23292E', PAD, y); y += 23; }
-      if (it.desc) for (const l of wrap(it.desc, `14px ${F}`, W - PAD * 2)){ txt(l, `14px ${F}`, '#6B7680', PAD, y); y += 20; }
-      txt(it.calc, `15px ${F}`, '#4A545C', PAD, y); txt(it.sum, `700 16px ${F}`, '#23292E', W - PAD, y, 'right'); y += 10;
-    });
-    y += 8; dash(); y += 30;
-    for (const [l, v, k] of d.totals){
-      const big = k === 'grand', fl = big ? `800 20px ${F}` : `${k ? 700 : 400} 15px ${F}`, col = k === 'red' ? '#B3261E' : '#23292E';
-      if (big){ if (paint){ x.fillStyle = '#FFF6CC'; x.fillRect(PAD - 10, y - 26, W - PAD * 2 + 20, 38); } }
-      txt(l, fl, big ? '#23292E' : '#4A545C', PAD, y); txt(v, big ? `800 20px ${F}` : `700 15px ${F}`, col, W - PAD, y, 'right'); y += big ? 36 : 26;
+    let y = 0;
+    const T = (t, font, col, X, Y, al = 'left') => { if (!paint) return; x.font = font; x.fillStyle = col; x.textAlign = al; x.fillText(t, X, Y); };
+    const R = (X, Y, w, h, r, fill) => { if (!paint) return; x.fillStyle = fill; x.beginPath(); if (x.roundRect) x.roundRect(X, Y, w, h, r); else x.rect(X, Y, w, h); x.fill(); };
+    const grad = () => { const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, RC.acc); g.addColorStop(1, RC.acc2); return g; };
+    const rows = list => { for (const [l, v, b] of list){ T(l, `${b ? 600 : 400} 15px ${F}`, b ? RC.ink : RC.ink2, PAD + 2, y + 19); T(v, `${b ? 700 : 600} 15px ${F}`, RC.ink, W - PAD - 2, y + 19, 'right'); y += 28; } };
+    if (paint){ x.fillStyle = '#fff'; x.fillRect(0, 0, W, cv.height / SC); x.fillStyle = grad(); x.fillRect(0, 0, W, 8); }
+    y = 30;
+    for (const l of wrap(d.shop, `700 26px ${F}`, W - PAD * 2)){ T(l, `700 26px ${F}`, RC.ink, W / 2, y + 26, 'center'); y += 32; }
+    if (d.phone){ T(d.phone, `15px ${F}`, RC.ink2, W / 2, y + 16, 'center'); y += 22; }
+    y += 10;
+    const pills = [`Chek №${d.no}`, d.date], pf = `500 13px ${F}`, pws = pills.map(p => tw(p, pf) + 24), gap = 8;
+    let px = (W - pws.reduce((a, b) => a + b, 0) - gap) / 2;
+    pills.forEach((p, i) => { R(px, y, pws[i], 28, 14, RC.card2); T(p, pf, RC.ink2, px + pws[i] / 2, y + 19, 'center'); px += pws[i] + gap; });
+    y += 28 + 18;
+    if (d.client){
+      const lines = wrap(d.client.name, `600 17px ${F}`, W - PAD * 2 - 90);
+      const h = 30 + lines.length * 22 + (d.client.phone ? 20 : 0) + 10;
+      R(PAD, y, W - PAD * 2, h, 16, RC.card2);
+      if (paint){ x.fillStyle = RC.acc; x.beginPath(); x.arc(PAD + 34, y + h / 2, 21, 0, Math.PI * 2); x.fill(); }
+      T(d.client.ini, `600 15px ${F}`, '#fff', PAD + 34, y + h / 2 + 5, 'center');
+      let yy = y + 26; T('MIJOZ', `600 11px ${F}`, RC.ink3, PAD + 68, yy);
+      for (const l of lines){ yy += 22; T(l, `600 17px ${F}`, RC.ink, PAD + 68, yy); }
+      if (d.client.phone){ yy += 20; T(d.client.phone, `14px ${F}`, RC.ink2, PAD + 68, yy); }
+      y += h + 6;
     }
-    if (d.note){ y += 6; for (const l of wrap('Izoh: ' + d.note, `italic 14px ${F}`, W - PAD * 2)){ txt(l, `italic 14px ${F}`, '#6B7680', PAD, y); y += 20; } }
-    y += 18; txt('Xaridingiz uchun rahmat!', `600 14px ${F}`, '#6B7680', W / 2, y, 'center');
-    return y + 30;
+    d.items.forEach(it => {
+      y += 14;
+      const sf = `700 16px ${F}`, sw = tw(it.sum, sf);
+      const nl = wrap(it.name, `600 17px ${F}`, W - PAD * 2 - sw - 20);
+      T(it.sum, sf, RC.ink, W - PAD, y + 18, 'right');
+      for (const l of nl){ T(l, `600 17px ${F}`, RC.ink, PAD, y + 18); y += 23; }
+      if (it.desc) for (const l of wrap(it.desc, `14px ${F}`, W - PAD * 2)){ T(l, `14px ${F}`, RC.ink2, PAD, y + 15); y += 19; }
+      const cf = `13px ${F}`, cw = tw(it.calc, cf) + 20;
+      y += 5; R(PAD, y, cw, 26, 13, RC.card2); T(it.calc, cf, RC.ink2, PAD + 10, y + 17.5); y += 26 + 14;
+      R(PAD, y, W - PAD * 2, 1, 0, RC.line);
+    });
+    y += 12;
+    rows(d.pre);
+    y += 4; const gh = 66;
+    if (paint){ x.fillStyle = grad(); x.beginPath(); if (x.roundRect) x.roundRect(PAD, y, W - PAD * 2, gh, 18); else x.rect(PAD, y, W - PAD * 2, gh); x.fill(); }
+    T(d.grand[0], `500 15px ${F}`, 'rgba(255,255,255,.85)', PAD + 18, y + 39);
+    T(d.grand[1], `700 26px ${F}`, '#fff', W - PAD - 18, y + 43, 'right');
+    y += gh + 10;
+    const n = d.chips.length, cg = 10, chW = (W - PAD * 2 - cg * (n - 1)) / n, chH = 64;
+    d.chips.forEach((c, i) => {
+      const cx = PAD + i * (chW + cg), fg = c.k === 'debt' ? RC.red : RC.limeInk;
+      R(cx, y, chW, chH, 14, c.k === 'debt' ? RC.redSoft : RC.limeSoft);
+      T(c.l, `500 13px ${F}`, fg, cx + 14, y + 25); T(c.v, `700 19px ${F}`, fg, cx + 14, y + 51);
+    });
+    y += chH + 10;
+    rows(d.post);
+    if (d.note){ y += 4; for (const l of wrap('Izoh: ' + d.note, `italic 14px ${F}`, W - PAD * 2)){ T(l, `italic 14px ${F}`, RC.ink2, PAD, y + 16); y += 20; } }
+    y += 14;
+    if (paint){ x.strokeStyle = RC.line; x.setLineDash([5, 5]); x.lineWidth = 1; x.beginPath(); x.moveTo(PAD, y); x.lineTo(W - PAD, y); x.stroke(); x.setLineDash([]); }
+    y += 28; T('Xaridingiz uchun rahmat!', `500 14px ${F}`, RC.ink3, W / 2, y, 'center');
+    return y + 28;
   };
   cv.width = W * SC; cv.height = 10;
   x.scale(SC, SC); const H = Math.ceil(draw(false));
@@ -3194,6 +3266,7 @@ const enc = s => new TextEncoder().encode(s);
 function concatBytes(parts){ const n = parts.reduce((a, p) => a + p.length, 0), out = new Uint8Array(n); let o = 0; for (const p of parts){ out.set(p, o); o += p.length; } return out; }
 /* Bitta sahifali PDF: chek rasmi (JPEG) bilan */
 async function receiptPdf(d){
+  try { if (document.fonts) await Promise.all(['500 15px Onest', '600 17px Onest', '700 26px Onest'].map(f => document.fonts.load(f))); } catch(e){}
   const cv = receiptCanvas(d);
   const jpg = new Uint8Array(await (await new Promise(r => cv.toBlob(r, 'image/jpeg', .92))).arrayBuffer());
   const pw = 420, ph = Math.round(pw * cv.height / cv.width);
@@ -3241,21 +3314,27 @@ function receiptDocx(d){
   const X = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const run = (t, o = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:sz w:val="${o.sz || 22}"/></w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
   const par = (inner, o = {}) => `<w:p><w:pPr><w:spacing w:before="${o.before || 0}" w:after="${o.after == null ? 60 : o.after}"/>${o.al ? `<w:jc w:val="${o.al}"/>` : ''}${o.shd ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.shd}"/>` : ''}</w:pPr>${inner}</w:p>`;
-  const B = 'w:val="single" w:sz="4" w:space="0" w:color="C9D0D6"';
+  const B = 'w:val="single" w:sz="4" w:space="0" w:color="E3E3E8"';
   const cell = (inner, w, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.shd ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.shd}"/>` : ''}</w:tcPr>${inner}</w:tc>`;
   const tbl = (rows, grid, borders) => `<w:tbl><w:tblPr><w:tblW w:w="${grid.reduce((a, b) => a + b, 0)}" w:type="dxa"/>${borders ? `<w:tblBorders><w:top ${B}/><w:bottom ${B}/><w:insideH ${B}/></w:tblBorders>` : ''}<w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid.map(g => `<w:gridCol w:w="${g}"/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`;
   const G = [500, 4100, 2600, 1800];
-  const head = `<w:tr>${['№', 'Mahsulot', 'Miqdor × narx', 'Summa'].map((h, i) => cell(par(run(h, {b: 1, sz: 20}), {after: 0, al: i === 3 ? 'right' : null}), G[i], {shd: 'F2C200'})).join('')}</w:tr>`;
+  const head = `<w:tr>${['№', 'Mahsulot', 'Miqdor × narx', 'Summa'].map((h, i) => cell(par(run(h, {b: 1, sz: 20, color: 'FFFFFF'}), {after: 0, al: i === 3 ? 'right' : null}), G[i], {shd: '6D32E8'})).join('')}</w:tr>`;
   const rows = d.items.map((it, i) => `<w:tr>${cell(par(run(String(i + 1), {sz: 20}), {after: 0}), G[0])}${cell(par(run(it.name, {b: 1, sz: 20}), {after: 0}) + (it.desc ? par(run(it.desc, {sz: 18, color: '6B7680'}), {after: 0}) : ''), G[1])}${cell(par(run(it.calc, {sz: 20}), {after: 0}), G[2])}${cell(par(run(it.sum, {b: 1, sz: 20}), {after: 0, al: 'right'}), G[3])}</w:tr>`);
   const TG = [6000, 3000];
-  const trows = d.totals.map(([l, v, k]) => { const big = k === 'grand'; return `<w:tr>${cell(par(run(l, {b: big || k, sz: big ? 26 : 20}), {after: 0}), TG[0], {shd: big ? 'FFF6CC' : null})}${cell(par(run(v, {b: 1, sz: big ? 26 : 20, color: k === 'red' ? 'B3261E' : null}), {after: 0, al: 'right'}), TG[1], {shd: big ? 'FFF6CC' : null})}</w:tr>`; });
-  const body = par(run(d.shop, {b: 1, sz: 36}), {al: 'center', after: 40})
-    + (d.phone ? par(run(d.phone, {sz: 20, color: '6B7680'}), {al: 'center', after: 20}) : '')
-    + par(run(d.title, {sz: 20, color: '6B7680'}), {al: 'center', after: 200})
-    + (d.client ? par(run('Mijoz: ', {sz: 22}) + run(d.client, {b: 1, sz: 22}), {after: 160}) : '')
+  const trow = (l, v, o = {}) => `<w:tr>${cell(par(run(l, {b: o.b, sz: o.sz || 20, color: o.color || (o.b ? null : '6C6C72')}), {after: 0}), TG[0], {shd: o.shd})}${cell(par(run(v, {b: 1, sz: o.sz || 20, color: o.color}), {after: 0, al: 'right'}), TG[1], {shd: o.shd})}</w:tr>`;
+  const trows = [
+    ...d.pre.map(([l, v]) => trow(l, v)),
+    trow(d.grand[0], d.grand[1], {b: 1, sz: 28, color: 'FFFFFF', shd: '6D32E8'}),
+    ...d.chips.map(c => trow(c.l, c.v, {b: 1, sz: 22, color: c.k === 'debt' ? 'D6334B' : '4C7A00', shd: c.k === 'debt' ? 'FCE6EA' : 'EFF9D2'})),
+    ...d.post.map(([l, v, b]) => trow(l, v, {b}))
+  ];
+  const body = par(run(d.shop, {b: 1, sz: 36, color: '0B0B0F'}), {al: 'center', after: 40})
+    + (d.phone ? par(run(d.phone, {sz: 20, color: '6C6C72'}), {al: 'center', after: 20}) : '')
+    + par(run(d.title, {sz: 20, color: '6D32E8', b: 1}), {al: 'center', after: 200})
+    + (d.client ? par(run('Mijoz: ', {sz: 22, color: '6C6C72'}) + run(d.client.name, {b: 1, sz: 22}) + (d.client.phone ? run('   ' + d.client.phone, {sz: 20, color: '6C6C72'}) : ''), {after: 160}) : '')
     + tbl([head, ...rows], G, true) + par('', {after: 120}) + tbl(trows, TG, false)
-    + (d.note ? par(run('Izoh: ' + d.note, {i: 1, sz: 20, color: '6B7680'}), {before: 160}) : '')
-    + par(run('Xaridingiz uchun rahmat!', {sz: 20, color: '6B7680'}), {al: 'center', before: 300});
+    + (d.note ? par(run('Izoh: ' + d.note, {i: 1, sz: 20, color: '6C6C72'}), {before: 160}) : '')
+    + par(run('Xaridingiz uchun rahmat!', {sz: 20, color: '8E8E93'}), {al: 'center', before: 300});
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1100" w:bottom="1000" w:left="1100" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const bytes = zipStore([
     ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],

@@ -268,23 +268,7 @@ route('/sale/:id', function viewSale(id){
   const L = c ? clientLedger(c.id) : null;
   const rem = L ? L.rem[s.id] : Math.max(0, s.total - s.paid);
   const top = topBar(`Sotuv №${s.no}`, {back:'#/sales', sub:`${fd(s.date)}, ${ftime(s.ts)}`});
-  const body = `<div class="receipt" id="receipt">
-      <div class="rh"><div class="wordmark">${esc(DB.settings.shop || 'TUNIKA')}</div><div class="s">${esc(fPhone(DB.settings.phone))}</div>
-        <div class="s">Chek №${s.no}, ${fd(s.date)} ${ftime(s.ts)}</div></div>
-      ${c ? `<div class="small" style="margin-bottom:8px">Mijoz: <b>${esc(c.name)}</b> ${c.phone ? esc(fPhone(c.phone)) : ''}</div>` : ''}
-      ${s.items.map(it => `<div class="it"><div class="n">${esc(it.name)}</div>
-        <div class="f"><span>${esc(it.desc)}</span></div>
-        <div class="f"><span>${fq(it.qty)} ${us(it.unit)} × ${fu(it.price)}</span><b>${fm(it.sum)}</b></div></div>`).join('')}
-      <div class="totals" style="border-top:1px dashed var(--line);padding-top:8px">
-        ${s.discount ? `<div class="t"><span>Jami</span><span>${fm(s.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-s.discount)}</span></div>` : ''}
-        <div class="t grand"><span>To‘lanadi</span><span>${fms(s.total)}</span></div>
-        <div class="t"><span>${s.paid > 0 ? `To‘landi (${METHODS[s.method] || 'Naqd'})` : 'To‘landi'}</span><span>${fm(s.paid)}</span></div>
-        ${rem > 0 ? `<div class="t"><span>Shu chekdan qarz</span><span class="c-recv" style="font-weight:700">${fm(rem)}</span></div>` : ''}
-        ${s.due && rem > 0 ? `<div class="t"><span>To‘lov muddati</span><span>${fd(s.due)}</span></div>` : ''}
-        ${L ? `<div class="t"><span>Mijozning umumiy qarzi</span><span style="font-weight:700">${fms(L.debt)}</span></div>${RATE() > 0 && L.debt ? `<div class="t"><span>So‘mda (bugungi kurs)</span><span>${fsom(L.debt)}</span></div>` : ''}` : ''}
-      </div>
-      ${s.note ? `<div class="small muted mt-s">Izoh: ${esc(s.note)}</div>` : ''}
-    </div>
+  const body = `<div class="receipt rc" id="receipt">${receiptHtml(receiptData(s))}</div>
     <div class="btn-row mt no-print">
       <button class="btn btn-primary" onclick="App.smsSale('${s.id}')" ${c && c.phone ? '' : 'disabled'}>${ic('sms')}SMS</button>
       <button class="btn" onclick="App.shareSaleMenu('${s.id}')">${ic('share')}PDF / Word</button>
