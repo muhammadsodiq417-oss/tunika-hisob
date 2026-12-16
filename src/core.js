@@ -2,7 +2,7 @@
 /* ==========================================================
    TUNIKA HISOB — yadro: yordamchilar, saqlash, hisob-kitob
    ========================================================== */
-const APP_VER = '1.9.0';
+const APP_VER = '1.9.1';
 const DB_NAME = 'tunika-hisob';
 const PREVIEW = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
 
@@ -289,10 +289,13 @@ function clientLedger(cid){
   const billed = opening + sum(sales, s => s.total);
   const paid = sum(pays, p => p.amount);
   const debt = rnd(billed - paid);
-  // FIFO: to‘lovlar eng eski qarzni yopadi
-  let pool = paid; const rem = {};
-  const openRem = Math.max(0, opening - pool); pool = Math.max(0, pool - opening);
-  for (const s of sales){ rem[s.id] = Math.max(0, rnd(s.total - pool)); pool = Math.max(0, pool - s.total); }
+  // Sotuv paytidagi to‘lov (saleId) avval o‘sha chekni yopadi; qolgan to‘lovlar FIFO: eng eski qarzdan
+  const rem = {}, direct = {}, ids = new Set(sales.map(s => s.id));
+  let pool = 0;
+  for (const p of pays){ if (p.saleId && ids.has(p.saleId)) direct[p.saleId] = (direct[p.saleId] || 0) + p.amount; else pool += p.amount; }
+  for (const s of sales){ const d = direct[s.id] || 0; pool += Math.max(0, d - s.total); rem[s.id] = Math.max(0, rnd(s.total - d)); }
+  const openRem = Math.max(0, rnd(opening - pool)); pool = Math.max(0, pool - opening);
+  for (const s of sales){ const take = Math.min(pool, rem[s.id]); rem[s.id] = rnd(rem[s.id] - take); pool -= take; }
   return {debt, rem, openRem, sales, pays, opening, billed, paid};
 }
 function supplierLedger(sid){

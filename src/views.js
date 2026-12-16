@@ -278,7 +278,7 @@ route('/sale/:id', function viewSale(id){
       <div class="totals" style="border-top:1px dashed var(--line);padding-top:8px">
         ${s.discount ? `<div class="t"><span>Jami</span><span>${fm(s.gross)}</span></div><div class="t"><span>Chegirma</span><span>${fm(-s.discount)}</span></div>` : ''}
         <div class="t grand"><span>To‘lanadi</span><span>${fms(s.total)}</span></div>
-        <div class="t"><span>To‘landi (${METHODS[s.method] || 'Naqd'})</span><span>${fm(s.paid)}</span></div>
+        <div class="t"><span>${s.paid > 0 ? `To‘landi (${METHODS[s.method] || 'Naqd'})` : 'To‘landi'}</span><span>${fm(s.paid)}</span></div>
         ${rem > 0 ? `<div class="t"><span>Shu chekdan qarz</span><span class="c-recv" style="font-weight:700">${fm(rem)}</span></div>` : ''}
         ${s.due && rem > 0 ? `<div class="t"><span>To‘lov muddati</span><span>${fd(s.due)}</span></div>` : ''}
         ${L ? `<div class="t"><span>Mijozning umumiy qarzi</span><span style="font-weight:700">${fms(L.debt)}</span></div>${RATE() > 0 && L.debt ? `<div class="t"><span>So‘mda (bugungi kurs)</span><span>${fsom(L.debt)}</span></div>` : ''}` : ''}
